@@ -34,6 +34,7 @@ The tree streams only while a panel watches the tab. Closing the relay's `tree` 
 - **Forged commands:** a page can post `UNWATCH` itself and stop its own tree updates (it shares the world with the hook, as in M2). Forged `WATCH` only causes a resync. `e2e/forged.test.ts` leaves `UNWATCH` out.
 
 - The background holds only open panel ports, never page data: the relay owns state per document, so a sleeping service worker loses nothing and nothing stale survives a navigation. `sendMessage` wakes the worker.
+- `state` carries `loading` (`document.readyState !== "complete"`; the background's no-relay fallback: `tab.status`). A relay without React stays silent, so the background asks every watched tab again on `tabs.onUpdated` `status: "complete"` (`report(tabId, ports)`, also what a subscribe calls): the panel moves from blank to "No React".
 - A page without React sends nothing on its own: the manifest's default icon and title already say "no React", and both browsers reset per-tab action state on a new document (Chrome probed: reset on cross-document navigation, kept on `pushState`/hash changes). It only answers `get-state` when a panel opens. e2e checks the service worker receives no message on a non-React page.
 
 ## Reconnects (M2 #22)

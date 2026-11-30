@@ -105,12 +105,12 @@ for (const { fixture, port } of fixtures)
       await selectListed(panel, "Item", (t) =>
         t.includes("Remounted: key changed (a → b)"),
       )
-      await shows("ago: key changed (a → b).")
+      await shows("just now: key changed (a → b).")
       await page.click("[data-testid=wrap]")
       await selectListed(panel, "Inner", (t) =>
         t.includes("Remounted: ancestor section remounted"),
       )
-      await shows("ago: section remounted.")
+      await shows("just now: section remounted.")
       await panel.press("section")
       await until(panel.inspector, (t) => t.startsWith("section "))
       assert.ok((await panel.inspector()).startsWith("section "))
@@ -162,7 +162,8 @@ for (const { fixture, port } of fixtures)
       // The newest: Counter's second update (its group opens on the pick).
       await panel.key("Updates", "Home")
       await panelShows("Counter set State #1: 4 → 5")
-      await panelShows("Counter State changed")
+      // Each render reads its reason short, at the row's end (#99).
+      await panelShows("Counter state")
       // Its name opens Counter, the inspector pinned to that update.
       await panel.press("Counter")
       await inspectorShows("Show latest")
@@ -200,10 +201,11 @@ for (const { fixture, port } of fixtures)
       await panel.key("Updates", "Home")
       await panel.key("Updates", "ArrowDown")
       await panelShows('Products set State #1: "abc" → "abcd"')
-      await panelShows("40 wasted, hidden")
-      assert.ok(!(await panel()).includes("Product Parent rendered"))
-      await panel.press("Hide renders with no reason")
-      await panelShows("Product ×40 Parent rendered")
+      // The wasted renders hide behind their chip (#99).
+      await panelShows("40 wasted · hidden")
+      assert.ok(!(await panel()).includes("Product ×40 parent"))
+      await panel.press("40 wasted · hidden")
+      await panelShows("Product ×40 parent")
 
       // Clear starts the list over.
       await panel.press("Clear")
@@ -254,7 +256,8 @@ for (const { fixture, port } of fixtures)
       )
       const products = await page.$$("[data-testid=product]")
       await products[6]?.click()
-      await shows('Product key="6"', panel.inspector)
+      // The header names it; the context line has its key (#98).
+      await shows('key="6" · in Insight › Products', panel.inspector)
       await shows(
         "3 of its 4 renders were like this. Wrap Product in memo() to skip them.",
         panel.inspector,

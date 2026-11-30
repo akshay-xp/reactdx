@@ -30,7 +30,9 @@ import {
   type Part,
   suspenseAnswer,
 } from "./answer"
+import { EditorDialog } from "./EditorDialog"
 import { Empty, EmptyAction } from "./Empty"
+import { EDITOR_NAMES, type Editor, editorUrl, PRESETS } from "./editor"
 import type { InspectorStore } from "./inspection"
 import { type PathRoot, pathKey } from "./paths"
 import { type MenuItem, RowMenu } from "./RowMenu"
@@ -45,6 +47,7 @@ import {
 } from "./source"
 import {
   ErrorGlyph,
+  Glyph,
   IconButton,
   PickGlyph,
   ReloadGlyph,
@@ -97,6 +100,12 @@ function paintMatches(root: HTMLElement, query: () => string) {
 export type Settings = {
   hookNames(): boolean
   setHookNames(on: boolean): void
+  // What Open in editor opens with (src/editor.ts).
+  editor(): Editor
+  setEditor(editor: Editor): void
+  // The custom editor's URL template.
+  editorTemplate(): string
+  setEditorTemplate(template: string): void
 }
 
 const STORED_MS = 4000
@@ -111,9 +120,9 @@ export const KIND_TEXT: Record<RenderKind, string> = {
   force: "Forced",
 }
 const WHY = "Renders"
-// A line in a Server Component's Awaited or Client components section.
-const SERVER_ROW =
-  "flex min-h-5 items-center whitespace-nowrap pr-2 pl-6 font-mono"
+// A line in a Server Component's sections. Not flex: flex drops the spaces
+// between its key and value.
+const SERVER_ROW = "truncate pr-2 pl-6 font-mono leading-5"
 // The detail behind one-line summaries until opened.
 const FOLDED = [WHY, "Context", "Rendered by"]
 // A prop change that's only a new reference (M6 #62), which still re-renders a
@@ -162,6 +171,8 @@ export function Inspector(props: {
     const latest = resolved.latest
     return latest && latest.key === sourceKey() ? latest.location : undefined
   }
+  // Where the custom editor's dialog is open for (its URL's example).
+  const [customAt, setCustomAt] = createSignal<SourceLocation>()
   // The location last copied because no dev server opened it.
   const [copied, setCopied] = createSignal<string>()
   // Names a stored value's global for a few seconds.
@@ -171,7 +182,13 @@ export function Inspector(props: {
     onCleanup(() => clearTimeout(timer))
   })
   const open = async (at: SourceLocation) => {
-    if ((await props.sources.open(at)) === "copied") setCopied(locationText(at))
+    if (
+      (await props.sources.open(at, {
+        editor: props.settings.editor(),
+        template: props.settings.editorTemplate(),
+      })) === "copied"
+    )
+      setCopied(locationText(at))
   }
   const info = () => {
     const id = props.tree.selected()
@@ -320,8 +337,8 @@ export function Inspector(props: {
       matches(owner.name, query()),
     )
   // Where the node sits: its nearest two owners, outer first.
-  const nearestOwners = () =>
-    (props.inspector.data()?.owners ?? []).slice(0, 2).reverse()
+  const allOwners = () => props.inspector.data()?.owners ?? []
+  const nearestOwners = () => allOwners().slice(0, 2).reverse()
   // Renders' summary: the selected node's counts since the watch.
   const rendersSummary = () => {
     const id = props.tree.selected()
@@ -420,27 +437,42 @@ export function Inspector(props: {
                   {node().kind}
                 </span>
               </Show>
-              <Show when={node().key !== null}>
-                <span class="truncate text-muted">{`key="${node().key}"`}</span>
-              </Show>
-              <Show when={props.inspector.data()?.owners?.length}>
-                <span data-testid="owners" class="truncate text-muted">
-                  in{" "}
-                  {(props.inspector.data()?.owners?.length ?? 0) > 2 && "… › "}
-                  <For each={nearestOwners()}>
-                    {(owner, i) => (
-                      <>
-                        {i() > 0 && " › "}
-                        <Parts
-                          parts={[{ node: owner.id, name: owner.name }]}
-                          tree={props.tree}
-                        />
-                      </>
-                    )}
-                  </For>
+              <Show when={node().key !== null || allOwners().length}>
+                <span data-testid="context" class="min-w-0 truncate text-muted">
+                  <Show when={node().key !== null}>
+                    {/* Capped: a long key (an id, a URL) pushed the owners out. */}
+                    <span
+                      class="inline-block max-w-[20ch] truncate align-bottom"
+                      title={`key="${node().key}"`}
+                    >
+                      {`key="${node().key}"`}
+                    </span>
+                  </Show>
+                  <Show when={node().key !== null && allOwners().length}>
+                    {" · "}
+                  </Show>
+                  <Show when={allOwners().length}>
+                    <span data-testid="owners">
+                      in {allOwners().length > 2 && "… › "}
+                      <For each={nearestOwners()}>
+                        {(owner, i) => (
+                          <>
+                            {i() > 0 && " › "}
+                            <Parts
+                              parts={[{ node: owner.id, name: owner.name }]}
+                              tree={props.tree}
+                            />
+                          </>
+                        )}
+                      </For>
+                    </span>
+                  </Show>
                 </span>
               </Show>
-              <span class="ml-auto flex">
+              <span
+                data-testid="inspector-actions"
+                class="ml-auto flex shrink-0"
+              >
                 <For each={toggles()}>
                   {(toggle) => (
                     <IconButton
@@ -522,22 +554,62 @@ export function Inspector(props: {
                     <span class="truncate" title={locationText(at())}>
                       {server() ? `Rendered at ${label(at())}` : label(at())}
                     </span>
-                    <button
-                      type="button"
-                      class="shrink-0 cursor-pointer text-accent hover:underline"
-                      onClick={() => open(at())}
-                    >
-                      Open in editor
-                    </button>
+                    <span class="flex shrink-0 items-center">
+                      <button
+                        type="button"
+                        data-testid="open-editor"
+                        class="cursor-pointer text-accent hover:underline"
+                        onClick={() => open(at())}
+                      >
+                        {`Open in ${EDITOR_NAMES[props.settings.editor()]}`}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Choose editor"
+                        title="Choose editor"
+                        aria-haspopup="menu"
+                        class="flex h-5 w-4 cursor-pointer items-center justify-center text-accent"
+                        onClick={(event) => {
+                          const below =
+                            event.currentTarget.getBoundingClientRect()
+                          setMenu({
+                            x: below.left,
+                            y: below.bottom,
+                            items: [
+                              ...PRESETS.map((editor) => ({
+                                label:
+                                  editor === "auto"
+                                    ? "Auto (dev server)"
+                                    : EDITOR_NAMES[editor],
+                                checked: props.settings.editor() === editor,
+                                run: () => props.settings.setEditor(editor),
+                              })),
+                              {
+                                label: "Custom…",
+                                checked: props.settings.editor() === "custom",
+                                separated: true,
+                                run: () => setCustomAt(at()),
+                              },
+                            ],
+                          })
+                        }}
+                      >
+                        <Glyph size={12}>
+                          <path d="m6 9 6 6 6-6" />
+                        </Glyph>
+                      </button>
+                    </span>
                     <Show when={copied() === locationText(at())}>
                       <span class="shrink-0">Copied</span>
-                      <Show when={at().file.startsWith("/")}>
-                        <a
-                          class="shrink-0 text-accent hover:underline"
-                          href={`vscode://file${locationText(at())}`}
-                        >
-                          VS Code
-                        </a>
+                      <Show when={editorUrl({ editor: "vscode" }, at())}>
+                        {(href) => (
+                          <a
+                            class="shrink-0 text-accent hover:underline"
+                            href={href()}
+                          >
+                            VS Code
+                          </a>
+                        )}
                       </Show>
                     </Show>
                   </div>
@@ -821,6 +893,20 @@ export function Inspector(props: {
                 )}
               </Show>
             </div>
+            <Show when={customAt()}>
+              {(at) => (
+                <EditorDialog
+                  template={props.settings.editorTemplate()}
+                  name={node().name}
+                  location={at()}
+                  onSave={(template) => {
+                    props.settings.setEditorTemplate(template)
+                    props.settings.setEditor("custom")
+                  }}
+                  onClose={() => setCustomAt(undefined)}
+                />
+              )}
+            </Show>
             <Show when={menu()}>
               {(at) => (
                 <RowMenu

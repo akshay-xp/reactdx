@@ -39,6 +39,8 @@ export function ConnectionList(props: {
   onShowElement?: (id: number) => void
   settings: Settings
   stale?: boolean
+  // The document hasn't finished loading: no renderers yet isn't "no React".
+  loading?: boolean
   onReload?: () => void
 }) {
   const development = () => props.renderers.some((r) => r.bundleType === 1)
@@ -104,25 +106,6 @@ export function ConnectionList(props: {
             </For>
           </ul>
         </div>
-        <p class="border-border border-t px-2 leading-6 text-muted">
-          Numbers: renders since DevTools opened
-          <Show when={props.tree.hiddenCount() > 0}>
-            {" · "}
-            <span data-testid="hidden-count">
-              {props.tree.hiddenCount()} Next.js components{" "}
-              {props.tree.showInternals() ? "shown" : "hidden"}
-            </span>{" "}
-            <button
-              type="button"
-              class="cursor-pointer text-accent hover:underline"
-              onClick={() =>
-                props.tree.setShowInternals(!props.tree.showInternals())
-              }
-            >
-              {props.tree.showInternals() ? "Hide" : "Show"}
-            </button>
-          </Show>
-        </p>
       </div>
       <aside
         data-testid="inspector"
@@ -156,6 +139,7 @@ export function ConnectionList(props: {
   )
   return (
     <Switch>
+      <Match when={props.renderers.length === 0 && props.loading}>{null}</Match>
       <Match when={props.renderers.length === 0 && props.stale}>
         <Empty
           icon={<ReloadGlyph />}

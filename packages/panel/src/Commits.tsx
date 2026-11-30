@@ -3,11 +3,12 @@ import {
   type CommitSummary,
   durationText,
   type OwnedAwait,
+  type RenderKind,
 } from "@reactdx/messages"
 import { createSignal, For, type JSX, Match, Show, Switch } from "solid-js"
 import { ago } from "./ago"
 import { Empty } from "./Empty"
-import { KIND_TEXT, NodeLink } from "./Inspector"
+import { NodeLink } from "./Inspector"
 import type { InspectorStore } from "./inspection"
 import type { CommitDetail, TimelineStore, UpdateRow } from "./timeline"
 import type { TreeStore } from "./tree"
@@ -37,8 +38,14 @@ export function Commits(props: {
     const id = props.tree.selected()
     return id === undefined ? undefined : props.tree.info(id)?.name
   }
-  const when = (commit: CommitSummary) =>
-    `${ago(props.now() - commit.time)} ago`
+  const when = (commit: CommitSummary) => ago(props.now() - commit.time)
+  // The picked update's time, for its detail.
+  const pickedTime = () => {
+    const commit = props.timeline
+      .commits()
+      .find((commit) => commit.seq === props.timeline.picked())
+    return commit ? when(commit) : ""
+  }
   const changeText = (commit: CommitSummary) =>
     commit.change
       ? `${previewText(commit.change.old)} → ${previewText(commit.change.new)}`
@@ -182,7 +189,9 @@ export function Commits(props: {
           >
             <For each={props.timeline.rows(history())}>
               {(row) => {
-                const [what, cost] = lines(row)
+                // Read in the JSX, so a row's time follows the clock.
+                const what = () => lines(row)[0]
+                const cost = () => lines(row)[1]
                 return row.kind !== "update" ? (
                   <div
                     role="option"
@@ -197,10 +206,10 @@ export function Commits(props: {
                   >
                     <span data-testid="line" class="flex items-center gap-1">
                       <Triangle open={row.open} />
-                      <span class="truncate">{what}</span>
+                      <span class="truncate">{what()}</span>
                     </span>
                     <span data-testid="line" class="block truncate text-muted">
-                      {cost}
+                      {cost()}
                     </span>
                     <Show when={row.kind === "waterfall" && row.open && row}>
                       {(fall) => (
@@ -219,10 +228,10 @@ export function Commits(props: {
                     classList={{ "pl-6": row.member, "pl-2": !row.member }}
                   >
                     <span data-testid="line" class="block truncate">
-                      {what}
+                      {what()}
                     </span>
                     <span data-testid="line" class="block truncate text-muted">
-                      {cost}
+                      {cost()}
                     </span>
                   </div>
                 )
@@ -266,6 +275,7 @@ export function Commits(props: {
             {(detail) => (
               <Detail
                 detail={detail()}
+                time={pickedTime()}
                 tree={props.tree}
                 onReveal={props.onReveal}
               />
@@ -383,8 +393,20 @@ function Toggle(props: {
 // An update's cause (each updater, with the state it set), what it cost, and
 // what rendered as a cascade; renders with no reason of their own hide
 // behind one line unless asked for.
+// A render's reasons, short: they sit at the right of its row.
+const KIND_SHORT: Record<RenderKind, string> = {
+  mount: "mounted",
+  props: "props",
+  state: "state",
+  context: "context",
+  parent: "parent",
+  force: "forced",
+}
+
 function Detail(props: {
   detail: CommitDetail
+  // When it happened ("now", "3m ago").
+  time: string
   tree: TreeStore
   onReveal: (id: number) => void
 }) {
@@ -402,67 +424,76 @@ function Detail(props: {
     hide()
       ? props.detail.renders.filter((render) => !isWasted(render))
       : props.detail.renders
-  const cost = () => {
-    const all = props.detail.renders.length
-    return `${all} ${all === 1 ? "component" : "components"} rendered · ${all - wasted()} had a reason, ${wasted()} only because a parent rendered`
-  }
   return (
     <div class="flex flex-col gap-3 font-mono">
       <div class="flex flex-col gap-1">
-        <For
-          each={props.detail.updaters}
-          fallback={<p data-testid="commit-trigger">Root render</p>}
-        >
-          {(updater) => (
-            <p data-testid="commit-trigger" class="break-words">
-              <Name id={updater.id} />
-              {updater.hooks.length
-                ? ` set ${updater.hooks
-                    .map(
-                      (hook) =>
-                        `${hook.name}: ${previewText(hook.old)} → ${previewText(hook.new)}`,
-                    )
-                    .join(", ")}`
-                : " updated"}
-            </p>
-          )}
-        </For>
-        <p data-testid="commit-cost" class="text-muted">
-          {cost()}
-        </p>
+        <div data-testid="commit-headline" class="flex items-baseline gap-2">
+          <div class="flex min-w-0 flex-col">
+            <For
+              each={props.detail.updaters}
+              fallback={<p data-testid="commit-trigger">Root render</p>}
+            >
+              {(updater) => (
+                <p data-testid="commit-trigger" class="break-words">
+                  <Name id={updater.id} />
+                  {updater.hooks.length
+                    ? ` set ${updater.hooks
+                        .map(
+                          (hook) =>
+                            `${hook.name}: ${previewText(hook.old)} → ${previewText(hook.new)}`,
+                        )
+                        .join(", ")}`
+                    : " updated"}
+                </p>
+              )}
+            </For>
+          </div>
+          <span data-testid="commit-time" class="ml-auto shrink-0 text-muted">
+            {props.time}
+          </span>
+        </div>
+        {/* What it cost; wasted renders hide behind their chip. */}
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span data-testid="chip" class="rounded bg-surface px-1.5">
+            {`${props.detail.renders.length} rendered`}
+          </span>
+          <span data-testid="chip" class="rounded bg-surface px-1.5">
+            {`${props.detail.renders.length - wasted()} with a reason`}
+          </span>
+          <Show when={wasted()}>
+            <button
+              type="button"
+              aria-pressed={hide()}
+              class="cursor-pointer rounded border border-border px-1.5 text-waiting hover:bg-surface"
+              onClick={() => setHide(!hide())}
+            >
+              {`${wasted()} wasted · ${hide() ? "hidden" : "shown"}`}
+            </button>
+          </Show>
+        </div>
       </div>
       <div>
-        <div class="flex items-center gap-2 pb-1">
-          <h3 class="text-muted">What rendered</h3>
-          <label class="ml-auto flex items-center gap-1 text-muted">
-            <input
-              type="checkbox"
-              checked={hide()}
-              onChange={(event) => setHide(event.currentTarget.checked)}
-            />
-            Hide renders with no reason
-          </label>
-        </div>
         <For each={cascade(shown(), props.tree)}>
           {(line) => (
             <p
               data-testid="commit-render"
               data-depth={line.depth}
+              class="flex items-center"
               style={{ "padding-left": `${line.depth * 12}px` }}
             >
-              <Name id={line.render.id} />
-              {line.count > 1 && ` ×${line.count}`}{" "}
-              <span class="text-muted">
-                {line.render.kinds.map((kind) => KIND_TEXT[kind]).join(", ")}
+              <span class="min-w-0 truncate">
+                <Name id={line.render.id} />
+                {line.count > 1 && ` ×${line.count}`}
+              </span>
+              <span
+                data-testid="commit-reason"
+                class="ml-auto shrink-0 pl-3 text-muted"
+              >
+                {line.render.kinds.map((kind) => KIND_SHORT[kind]).join(", ")}
               </span>
             </p>
           )}
         </For>
-        <Show when={hide() && wasted()}>
-          <p data-testid="commit-hidden" class="text-muted">
-            {wasted()} wasted, hidden
-          </p>
-        </Show>
       </div>
     </div>
   )

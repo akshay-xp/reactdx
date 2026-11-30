@@ -14,6 +14,7 @@ export function Panel(props: {
   sources: Sources
   settings: Settings
   stale?: boolean
+  loading?: boolean
   onReload?: () => void
   onShowElement?: (id: number) => void
 }) {
@@ -30,6 +31,7 @@ export function Panel(props: {
         sources={props.sources}
         settings={props.settings}
         stale={props.stale}
+        loading={props.loading}
         onReload={props.onReload}
         onShowElement={props.onShowElement}
       />

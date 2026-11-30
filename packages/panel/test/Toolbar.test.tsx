@@ -131,20 +131,18 @@ test("the outlines toggle is off at first and switches the tree's outlines", () 
   expect(tree.outlines()).toBeUndefined()
 })
 
-test("the islands toggle needs a Server Component and takes turns with the Suspense one", () => {
+test("the islands toggle shows with a Server Component and takes turns with the Suspense one", () => {
   const { tree, container } = setup()
+  expect(container.querySelector("[data-testid=islands]")).toBeNull()
+
+  tree.apply(treeBatch(2, [add(9, 1, "Shop", 3, "server")]))
   const islands = container.querySelector(
     "[data-testid=islands]",
   ) as HTMLButtonElement
   const suspense = container.querySelector(
     "[data-testid=outlines]",
   ) as HTMLButtonElement
-  expect(islands).not.toBeNull()
   expect(islands.getAttribute("aria-label")).toBe("Light client islands")
-  expect(islands.disabled).toBe(true)
-  expect(islands.title).toBe("No Server Components on this page")
-
-  tree.apply(treeBatch(2, [add(9, 1, "Shop", 3, "server")]))
   expect(islands.disabled).toBe(false)
   expect(islands.title).toBe("Light client islands")
   fireEvent.click(islands)
@@ -204,4 +202,70 @@ test("/ focuses the search, unless typing in a field; Esc clears it", () => {
   fireEvent.keyDown(search, { key: "Escape" })
   expect(search.value).toBe("")
   expect(count()).toBeUndefined()
+})
+
+test("a Next.js components toggle shows Next's own components, and says how many", () => {
+  expect(setup().container.querySelector("[data-testid=next]")).toBeNull()
+
+  const tree = createTreeStore()
+  tree.apply(
+    treeBatch(1, [
+      { op: "reset" },
+      add(1, 0, "AppRouter"),
+      add(2, 1, "Router"),
+      add(3, 2, "Page"),
+    ]),
+  )
+  const { container } = render(() => <Toolbar tree={tree} />)
+  const next = container.querySelector(
+    "[data-testid=next]",
+  ) as HTMLButtonElement
+  expect(next).not.toBeNull()
+  expect(next.getAttribute("aria-label")).toBe("Show Next.js components")
+  expect(next.title).toBe("Show Next.js components · 2 hidden")
+  expect(next.getAttribute("aria-pressed")).toBe("false")
+  fireEvent.click(next)
+  expect(tree.showInternals()).toBe(true)
+  expect(next.getAttribute("aria-pressed")).toBe("true")
+  expect(next.title).toBe("Show Next.js components · 2 shown")
+  fireEvent.click(next)
+  expect(tree.showInternals()).toBe(false)
+})
+
+test("tree filters come first, then a divider, then the page overlays", () => {
+  const tree = createTreeStore()
+  tree.apply(
+    treeBatch(1, [
+      { op: "reset" },
+      add(1, 0, "AppRouter"),
+      add(2, 1, "Router"),
+      add(3, 2, "Page", 0, "server"),
+    ]),
+  )
+  const { container } = render(() => <Toolbar tree={tree} />)
+  const ids = [...container.querySelectorAll("button[data-testid]")].map(
+    (button) => button.getAttribute("data-testid"),
+  )
+  expect(ids).toEqual([
+    "pick",
+    "show-dom",
+    "next",
+    "flash",
+    "outlines",
+    "islands",
+  ])
+  const divider = container.querySelector(
+    "[data-testid=toolbar-divider]",
+  ) as Element
+  expect(divider.getAttribute("aria-hidden")).toBe("true")
+  const at = (id: string) =>
+    container.querySelector(`[data-testid=${id}]`) as Element
+  expect(
+    at("next").compareDocumentPosition(divider) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(
+    divider.compareDocumentPosition(at("flash")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
 })

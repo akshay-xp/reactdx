@@ -7,6 +7,7 @@ import {
   type Value,
 } from "@reactdx/messages"
 import { fireEvent, render, screen } from "@solidjs/testing-library"
+import { createSignal } from "solid-js"
 import { expect, test } from "vitest"
 import { Commits } from "../src/Commits"
 import { createInspectorStore } from "../src/inspection"
@@ -58,12 +59,13 @@ function setup() {
   )
   const timeline = createTimelineStore((c) => sent.push(c), inspector)
   const revealed: number[] = []
+  const [now, setNow] = createSignal(NOW)
   const view = render(() => (
     <Commits
       timeline={timeline}
       tree={tree}
       inspector={inspector}
-      now={() => NOW}
+      now={now}
       onReveal={(id) => revealed.push(id)}
     />
   ))
@@ -78,7 +80,17 @@ function setup() {
     [...view.container.querySelectorAll("[role=option]")].map(
       (row) => (row as HTMLElement).dataset.seq,
     )
-  return { tree, inspector, timeline, sent, revealed, rows, seqs, ...view }
+  return {
+    tree,
+    inspector,
+    timeline,
+    sent,
+    revealed,
+    rows,
+    seqs,
+    setNow,
+    ...view,
+  }
 }
 
 test("rows lead with the cause, then what it cost and when; a burst folds into one", () => {
@@ -96,7 +108,7 @@ test("rows lead with the cause, then what it cost and when; a burst folds into o
     ),
   )
   expect(rows()).toEqual([
-    "Counter +2 / 3 renders · 2s ago",
+    "Counter +2 / 3 renders · now",
     "Counter: 2 → 3 / 3 renders · 2 wasted · 1m ago",
     "Root render / 1 render · 2h ago",
   ])
@@ -110,13 +122,13 @@ test("rows lead with the cause, then what it cost and when; a burst folds into o
       false,
     ),
   )
-  expect(rows()[0]).toBe("Shown · 3 updates / 6 wasted · 2s ago")
+  expect(rows()[0]).toBe("Shown · 3 updates / 6 wasted · now")
   timeline.pick(5)
   expect(rows().slice(0, 4)).toEqual([
-    "Shown · 3 updates / 6 wasted · 2s ago",
-    "6 → 7 / 3 renders · 2 wasted · 2s ago",
-    "5 → 6 / 3 renders · 2 wasted · 2s ago",
-    "4 → 5 / 3 renders · 2 wasted · 2s ago",
+    "Shown · 3 updates / 6 wasted · now",
+    "6 → 7 / 3 renders · 2 wasted · now",
+    "5 → 6 / 3 renders · 2 wasted · now",
+    "4 → 5 / 3 renders · 2 wasted · now",
   ])
   for (const row of rows()) expect(row).not.toMatch(/commit|#/i)
   expect(
@@ -192,7 +204,7 @@ test("Only <selected> limits the list to the selected node's renders", () => {
   expect(seqs()).toEqual(["3", "1"])
 })
 
-test("the detail says the cause and the cost; renders with no reason hide behind one line", () => {
+test("the detail says the cause, when and the cost; wasted renders hide behind their chip", () => {
   const { timeline, revealed, container } = setup()
   const text = (testid: string) =>
     [...container.querySelectorAll(`[data-testid=${testid}]`)].map(
@@ -215,23 +227,42 @@ test("the detail says the cause and the cost; renders with no reason hide behind
     ),
   )
   expect(text("commit-trigger")).toEqual(["Counter set State #1: 3 → 4"])
-  expect(text("commit-cost")).toEqual([
-    "4 components rendered · 1 had a reason, 3 only because a parent rendered",
-  ])
-  expect(text("commit-render")).toEqual(["Counter State changed"])
-  expect(text("commit-hidden")).toEqual(["3 wasted, hidden"])
+  // The trigger and when, on one line.
+  const headline = container.querySelector(
+    "[data-testid=commit-headline]",
+  ) as HTMLElement
+  expect(
+    headline.querySelector("[data-testid=commit-trigger]")?.textContent,
+  ).toBe("Counter set State #1: 3 → 4")
+  expect(headline.querySelector("[data-testid=commit-time]")?.textContent).toBe(
+    "now",
+  )
+  expect(text("commit-cost")).toEqual([])
+  expect(text("chip")).toEqual(["4 rendered", "1 with a reason"])
+  expect(text("commit-reason")).toEqual(["state"])
+  const reason = container.querySelector(
+    "[data-testid=commit-reason]",
+  ) as HTMLElement
+  expect(reason.classList.contains("ml-auto")).toBe(true)
+  expect(text("commit-hidden")).toEqual([])
+  expect(container.querySelector("input[type=checkbox]")).toBeNull()
   // The cause's name, then the render's.
   for (const link of screen.getAllByRole("button", { name: "Counter" }))
     fireEvent.click(link)
   expect(revealed).toEqual([2, 2])
-  fireEvent.click(
-    screen.getByRole("checkbox", { name: "Hide renders with no reason" }),
-  )
+  const wastedChip = screen.getByRole("button", { name: "3 wasted · hidden" })
+  expect(wastedChip.getAttribute("aria-pressed")).toBe("true")
+  fireEvent.click(wastedChip)
   expect(text("commit-render")).toHaveLength(4)
-  expect(text("commit-hidden")).toEqual([])
+  expect(text("commit-reason")).toContain("parent")
+  expect(wastedChip.textContent).toBe("3 wasted · shown")
+  expect(wastedChip.getAttribute("aria-pressed")).toBe("false")
   timeline.pick(2)
   timeline.receiveCommitted(committed(2, [{ id: 1, kinds: ["mount"] }], []))
   expect(text("commit-trigger")).toEqual(["Root render"])
+  // Nothing wasted, no wasted chip.
+  expect(text("chip")).toEqual(["1 rendered", "1 with a reason"])
+  expect(screen.queryByRole("button", { name: /wasted · / })).toBeNull()
 })
 
 test("the toolbar filters to updates with wasted renders, and clears", () => {
@@ -294,12 +325,15 @@ test("what rendered nests under what rendered above it; repeated siblings fold",
   )
   const rendered = [
     ...container.querySelectorAll<HTMLElement>("[data-testid=commit-render]"),
-  ].map((line) => `${line.dataset.depth} ${line.textContent}`)
+  ].map(
+    (line) =>
+      `${line.dataset.depth} ${line.firstElementChild?.textContent} | ${line.lastElementChild?.textContent}`,
+  )
   expect(rendered).toEqual([
-    "0 App State changed",
-    "1 List Props changed",
-    "2 Row ×3 Props changed",
-    "2 Row State changed",
+    "0 App | state",
+    "1 List | props",
+    "2 Row ×3 | props",
+    "2 Row | state",
   ])
 })
 
@@ -363,9 +397,7 @@ test("a waterfall reads as one row; open, its waits on one time axis and a hint"
       false,
     ),
   )
-  expect(rows()[0]).toBe(
-    "Waterfall · 2 waits, one after another · 2.0s / 2s ago",
-  )
+  expect(rows()[0]).toBe("Waterfall · 2 waits, one after another · 2.0s / now")
   const row = () =>
     container.querySelector("[role=option][data-group='3']") as HTMLElement
   fireEvent.click(row())
@@ -409,4 +441,36 @@ test("the detail pane's empty states say what to do; blank with no updates", () 
   expect(detail().textContent).toBe(
     "This update is no longer recorded.ReactDX keeps the latest updates; older ones drop past its limit.",
   )
+})
+
+test("rows' times move with the clock alone", () => {
+  const { timeline, rows, setNow } = setup()
+  timeline.receiveCommits(commitsMessage([summary(1, 2000, 1)], 1, false))
+  expect(rows()).toEqual(["Root render / 1 render · now"])
+  setNow(NOW + 60_000)
+  expect(rows()).toEqual(["Root render / 1 render · 1m ago"])
+  // A group row too.
+  timeline.receiveCommits(
+    commitsMessage(
+      [2, 3, 4].map((seq) => summary(seq, 2000, 3, [3], 2)),
+      2,
+      false,
+    ),
+  )
+  const group = () => rows()[0]
+  expect(group()).toMatch(/· 1m ago$/)
+  setNow(NOW + 120_000)
+  expect(group()).toMatch(/· 2m ago$/)
+})
+
+test("a render with two reasons reads both, short", () => {
+  const { timeline, container } = setup()
+  timeline.receiveCommits(commitsMessage([summary(1, 0, 1, [2])], 1, false))
+  timeline.pick(1)
+  timeline.receiveCommitted(
+    committed(1, [{ id: 2, kinds: ["props", "state"] }], []),
+  )
+  expect(
+    container.querySelector("[data-testid=commit-reason]")?.textContent,
+  ).toBe("props, state")
 })

@@ -7,12 +7,13 @@ import {
   type Value,
   valueStored,
 } from "@reactdx/messages"
-import { fireEvent, render, within } from "@solidjs/testing-library"
+import { fireEvent, render, screen, within } from "@solidjs/testing-library"
 import { createSignal } from "solid-js"
 import { expect, test, vi } from "vitest"
+import type { Editor, EditorChoice } from "../src/editor"
 import { Inspector } from "../src/Inspector"
 import { createInspectorStore, type InspectorCommand } from "../src/inspection"
-import type { Sources } from "../src/source"
+import type { SourceLocation, Sources } from "../src/source"
 import { createTreeStore } from "../src/tree"
 import { previewText } from "../src/value"
 
@@ -32,7 +33,16 @@ const object = (
 // Settings held in a signal, as main.tsx holds them (stored there).
 function createSettings(hookNames = false) {
   const [on, set] = createSignal(hookNames)
-  return { hookNames: on, setHookNames: set }
+  const [editor, setEditor] = createSignal<Editor>("auto")
+  const [editorTemplate, setEditorTemplate] = createSignal("")
+  return {
+    hookNames: on,
+    setHookNames: set,
+    editor,
+    setEditor,
+    editorTemplate,
+    setEditorTemplate,
+  }
 }
 
 // Sources that resolve nothing and open everything, unless a test says otherwise.
@@ -100,7 +110,7 @@ const sections = (container: Element) =>
   [...container.querySelectorAll("[data-testid=section]")].map(
     (section) => section.querySelector("button")?.textContent,
   )
-// The Rendered by section's owners (the header names the nearest too).
+// The Rendered by section's owners (the context line names the nearest too).
 const renderedBy = (container: Element) => [
   ...(container
     .querySelector("[data-path='section:Rendered by']")
@@ -131,10 +141,30 @@ test("empty states say what to do; the first offers the picker", () => {
   )
 })
 
-test("the header names the node, its kind and key", () => {
-  const { getByTestId, select } = setup("memo", "a")
+test("the header names the node, its kind and its key", () => {
+  const { getByTestId, inspector, select } = setup("memo", "a")
   select()
-  expect(getByTestId("inspector-header").textContent).toBe('Countermemokey="a"')
+  inspector.receive(inspected(3, { props: object({}) }))
+  expect(getByTestId("context").textContent).toBe('key="a"')
+  expect(getByTestId("inspector-header").textContent).toMatch(
+    /^Countermemokey="a"/,
+  )
+})
+
+test("no key and no owners, no context line", () => {
+  const { container, inspector, select } = setup()
+  select()
+  inspector.receive(inspected(3, { props: object({}) }))
+  expect(container.querySelector("[data-testid=context]")).toBeNull()
+})
+
+test("a key and owners share the context line", () => {
+  const { getByTestId, inspector, select } = setup("function", "a")
+  select()
+  inspector.receive(
+    inspected(3, { props: object({}), owners: [{ id: null, name: "App" }] }),
+  )
+  expect(getByTestId("context").textContent).toBe('key="a" · in App')
 })
 
 test("Props then State, one row per value", () => {
@@ -753,6 +783,145 @@ test("Open in editor opens the resolved location; a copy offers VS Code for an a
   expect(queryByText("Copied")).toBeNull()
 })
 
+test("Open in editor uses the chosen editor, picked from its menu", async () => {
+  const opened: [SourceLocation, EditorChoice][] = []
+  const sources: Sources = {
+    ...noSources,
+    resolve: async () => counterAt,
+    open: async (location, choice) => {
+      opened.push([location, choice])
+      return "opened"
+    },
+  }
+  const settings = createSettings()
+  const { container, getByRole, inspector, select } = setup(
+    "function",
+    null,
+    sources,
+    settings,
+  )
+  select()
+  inspector.receive(inspected(3, { props: object({}), source: frame }))
+  await settled()
+  const button = () =>
+    container.querySelector("[data-testid=open-editor]") as HTMLElement
+  expect(button().textContent).toBe("Open in editor")
+  const choose = getByRole("button", { name: "Choose editor" })
+  expect(choose.getAttribute("aria-haspopup")).toBe("menu")
+  fireEvent.click(choose)
+  const items = [
+    ...document.querySelectorAll("[role=menu] [role=menuitemradio]"),
+  ]
+  expect(items.map((item) => item.textContent)).toEqual([
+    "Auto (dev server)",
+    "VS Code",
+    "Cursor",
+    "WebStorm",
+    "Zed",
+    "Custom…",
+  ])
+  expect(items.map((item) => item.getAttribute("aria-checked"))).toEqual([
+    "true",
+    "false",
+    "false",
+    "false",
+    "false",
+    "false",
+  ])
+  // The chosen one is ticked where it can be seen.
+  expect(items.map((item) => item.querySelector("svg") !== null)).toEqual([
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+  ])
+  // The menu is portalled to the body, outside the container.
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Cursor" }))
+  expect(settings.editor()).toBe("cursor")
+  expect(screen.queryByRole("menu")).toBeNull()
+  expect(button().textContent).toBe("Open in Cursor")
+  fireEvent.click(button())
+  await settled()
+  expect(opened).toEqual([[counterAt, { editor: "cursor", template: "" }]])
+})
+
+test("Custom… opens a modal for the URL template; Save picks the custom editor", async () => {
+  const opened: EditorChoice[] = []
+  const sources: Sources = {
+    ...noSources,
+    resolve: async () => counterAt,
+    open: async (_, choice) => {
+      opened.push(choice)
+      return "opened"
+    },
+  }
+  const settings = createSettings()
+  const { container, getByRole, inspector, select } = setup(
+    "function",
+    null,
+    sources,
+    settings,
+  )
+  select()
+  inspector.receive(inspected(3, { props: object({}), source: frame }))
+  await settled()
+  // A click focuses the button in a browser, not in jsdom.
+  const choose = () => {
+    const chevron = getByRole("button", { name: "Choose editor" })
+    chevron.focus()
+    fireEvent.click(chevron)
+  }
+  choose()
+  const custom = screen.getByRole("menuitemradio", { name: "Custom…" })
+  expect(custom.getAttribute("aria-checked")).toBe("false")
+  fireEvent.click(custom)
+  const dialog = screen.getByRole("dialog", { name: "Custom editor" })
+  expect(dialog.getAttribute("aria-modal")).toBe("true")
+  const field = within(dialog).getByRole("textbox", { name: "URL template" })
+  expect(document.activeElement).toBe(field)
+  const save = within(dialog).getByRole("button", {
+    name: "Save",
+  }) as HTMLButtonElement
+  expect(save.disabled).toBe(true)
+  fireEvent.input(field, {
+    target: { value: "idea://open?file={path}&line={line}" },
+  })
+  expect(dialog.textContent).toContain(
+    "Counter opens idea://open?file=/a/src/Counter.jsx&line=13",
+  )
+  expect(save.disabled).toBe(false)
+  fireEvent.click(save)
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(settings.editor()).toBe("custom")
+  expect(settings.editorTemplate()).toBe("idea://open?file={path}&line={line}")
+  const button = container.querySelector(
+    "[data-testid=open-editor]",
+  ) as HTMLElement
+  expect(button.textContent).toBe("Open in custom editor")
+  fireEvent.click(button)
+  await settled()
+  expect(opened).toEqual([
+    { editor: "custom", template: "idea://open?file={path}&line={line}" },
+  ])
+
+  // Opened again it holds the template; Escape cancels without a change.
+  choose()
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Custom…" }))
+  const again = screen.getByRole("textbox", { name: "URL template" })
+  expect((again as HTMLInputElement).value).toBe(
+    "idea://open?file={path}&line={line}",
+  )
+  fireEvent.input(again, { target: { value: "x://{path}" } })
+  fireEvent.keyDown(again, { key: "Escape" })
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(document.activeElement).toBe(
+    getByRole("button", { name: "Choose editor" }),
+  )
+  expect(settings.editorTemplate()).toBe("idea://open?file={path}&line={line}")
+})
+
 test("a copied relative path offers no VS Code link", async () => {
   const sources: Sources = {
     ...noSources,
@@ -1257,6 +1426,14 @@ test("a boolean flips with its checkbox or Space, shown as the page says", async
     )
   expect(box()).toBeTruthy()
   expect(box()?.checked).toBe(true)
+  // Between the key and the value: keys line up with other rows'.
+  const row = rowOf(container, "on: true")
+  const key = row.querySelector(".text-syntax-key") as Element
+  const value = row.querySelector("[data-value]") as Element
+  const follows = (a: Node, b: Node) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(follows(key, box() as Node)).toBe(true)
+  expect(follows(box() as Node, value)).toBe(true)
   fireEvent.click(box() as Element)
   expect(edits()).toEqual([
     { type: "edit", id: 3, root: "props", path: ["on"], value: false },
@@ -1543,7 +1720,7 @@ test("Force re-render in the header, for components but not DOM elements", () =>
   inspector.receive(inspected(3, { props: object({}) }))
   const button = () =>
     container.querySelector(
-      "[data-testid=inspector-header] [aria-label='Force re-render']",
+      "[data-testid=inspector-actions] [aria-label='Force re-render']",
     )
   expect(button()).toBeTruthy()
   fireEvent.click(button() as Element)
@@ -1562,7 +1739,7 @@ test("Show in Elements panel in the header, disabled without DOM", () => {
   inspector.receive(inspected(3, { props: object({}), dom: true }))
   const button = () =>
     container.querySelector(
-      "[data-testid=inspector-header] [aria-label='Show in Elements panel']",
+      "[data-testid=inspector-actions] [aria-label='Show in Elements panel']",
     ) as HTMLButtonElement | null
   expect(button()).not.toBeNull()
   expect(button()?.disabled).toBe(false)
@@ -1592,7 +1769,7 @@ test("Show fallback and Show error: only with a boundary, pressed while forced; 
   select()
   const toggle = (label: string) =>
     container.querySelector(
-      `[data-testid=inspector-header] [aria-label='${label}']`,
+      `[data-testid=inspector-actions] [aria-label='${label}']`,
     )
   inspector.receive(inspected(3, { props: object({}) }))
   expect(toggle("Show fallback")).toBeNull()
@@ -2012,7 +2189,7 @@ test("the answer comes first: why the component rendered, and one hint", () => {
     }),
   )
   expect(answer()?.textContent).toBe(
-    "Rendered 2s ago because its parent ProductList rendered. None of its props changed.",
+    "Rendered just now because its parent ProductList rendered. None of its props changed.",
   )
   expect(container.querySelector("[data-testid=hint]")?.textContent).toMatch(
     /^4 of its 5 renders were like this\. Wrap Counter in memo\(\) to skip them\./,
@@ -2069,7 +2246,7 @@ test("Renders, Context and Rendered by start folded, each with a summary", () =>
   expect(sections(container)[1]).toBe("Hooks State, Effect")
 })
 
-test("the header says where the component sits: its nearest two owners", () => {
+test("the context line says where the component sits: its nearest two owners", () => {
   const { container, inspector, tree, select } = setup()
   tree.apply(
     treeBatch(2, [
@@ -2091,7 +2268,9 @@ test("the header says where the component sits: its nearest two owners", () => {
   select()
   const header = () =>
     container.querySelector("[data-testid=inspector-header]") as HTMLElement
-  const where = () => header().querySelector("[data-testid=owners]")
+  const context = () =>
+    container.querySelector("[data-testid=context]") as HTMLElement
+  const where = () => context()?.querySelector("[data-testid=owners]") ?? null
   inspector.receive(inspected(3, { props: object({}) }))
   expect(where()).toBeNull()
   inspector.receive(
@@ -2105,7 +2284,8 @@ test("the header says where the component sits: its nearest two owners", () => {
     }),
   )
   expect(where()?.textContent).toBe("in … › Layout › ProductList")
-  fireEvent.click(within(header()).getByRole("button", { name: "Layout" }))
+  expect(header().contains(context())).toBe(true)
+  fireEvent.click(within(context()).getByRole("button", { name: "Layout" }))
   expect(tree.selected()).toBe(4)
 })
 

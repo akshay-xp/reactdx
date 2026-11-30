@@ -19,7 +19,7 @@ export type Part =
   | { node: number | null; name: string }
 
 export type AnswerContext = {
-  // How long ago the render was ("2s"); none leaves the time out.
+  // How long ago the render was ("now", "3m ago"); none leaves the time out.
   ago?: string
   // The component that rendered it (its nearest owner).
   parent?: Owner
@@ -63,7 +63,9 @@ export function answerOf(
   context: AnswerContext,
 ): Part[] {
   if (!render) return ["No renders since DevTools opened."]
-  const when = context.ago ? ` ${context.ago} ago` : ""
+  const when = context.ago
+    ? ` ${context.ago === "now" ? "just now" : context.ago}`
+    : ""
   const { kinds, remount } = render
   if (kinds.includes("mount")) {
     if (remount?.cause === "key")

@@ -40,6 +40,7 @@ onThemeChanged((kind) => apply(defaultTheme(kind)))
 
 const [renderers, setRenderers] = createSignal<RendererView[]>([])
 const [stale, setStale] = createSignal(false)
+const [loading, setLoading] = createSignal(true)
 const tree = createTreeStore()
 const tabId = browser.devtools.inspectedWindow.tabId
 // Its commands go over the current port, which the background routes to the tab.
@@ -80,20 +81,22 @@ const editor = {
     document.execCommand("copy")
     area.remove()
   },
+  // As React DevTools opens its editor URLs from its panel.
+  launch: (url: string) => {
+    window.open(url)
+  },
 }
 const sources: Sources = {
   resolve: createSourceResolver(editor.fetch, editor.origin),
-  open: (location) => openInEditor(location, editor),
+  open: (location, chosen) => openInEditor(location, chosen, editor),
   hookName: createHookNamer(editor.fetch),
 }
 // Kept across panel opens.
 const settings = createSettings({
   get: () =>
-    browser.storage.local
-      .get("hookNames")
-      .then((stored) => stored.hookNames as boolean | undefined),
-  set: (on) => {
-    browser.storage.local.set({ hookNames: on })
+    browser.storage.local.get(["hookNames", "editor", "editorTemplate"]),
+  set: (values) => {
+    browser.storage.local.set(values)
   },
 })
 // The mark times the first rows (e2e/perf.test.ts).
@@ -125,6 +128,7 @@ function connect() {
       if (message.type === "state") {
         setRenderers(message.renderers)
         setStale(message.stale ?? false)
+        setLoading(message.loading ?? false)
       } else if (message.type === "picked") tree.picked(message.id)
       else if (message.type === "inspected") inspector.receive(message)
       else if (message.type === "expanded") inspector.receiveExpanded(message)
@@ -169,6 +173,7 @@ function connect() {
 browser.devtools.network.onNavigated.addListener(() => {
   setRenderers([])
   setStale(false)
+  setLoading(true)
   tree.clear()
   timeline.clear()
   subscribe(port)
@@ -231,6 +236,7 @@ render(() => {
       sources={sources}
       settings={settings}
       stale={stale()}
+      loading={loading()}
       onReload={() => browser.devtools.inspectedWindow.reload({})}
       onShowElement={elements.show}
     />

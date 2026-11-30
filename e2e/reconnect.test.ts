@@ -117,15 +117,13 @@ test("a stopped background keeps the recorded updates; closing the panel clears 
     await panel.tab("Updates")
     const before = await grouped((count) => count >= 2)
     await panel.key("Updates", "Home")
-    await shows(panel, "only because a parent rendered")
+    await shows(panel, "with a reason")
 
     await stopBackground(name, browser)
     // An update after the reconnect joins the same list, none lost.
     await click()
     await grouped((count) => count === before + 1)
-    const picked = await until(panel, (t) =>
-      t.includes("only because a parent rendered"),
-    )
+    const picked = await until(panel, (t) => t.includes("with a reason"))
     assert.ok(!picked.includes("Pick an update"), picked)
     await panel.tab("Components")
     await shows(panel.inspector, "4 renders recorded")

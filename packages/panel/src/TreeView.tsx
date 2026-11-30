@@ -275,6 +275,7 @@ export function TreeView(props: { tree: TreeStore; rootId: number }) {
                   <Show when={(count()?.renders ?? 0) > 1}>
                     <span
                       data-testid="renders"
+                      title={`${count()?.renders} renders since DevTools opened${count()?.wasted ? ` · ${count()?.wasted} wasted` : ""}`}
                       class={`ml-auto pr-2 pl-3 tabular-nums ${muted(row.id)}`}
                     >
                       {count()?.renders}
