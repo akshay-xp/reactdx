@@ -7,13 +7,13 @@ import {
   type Value,
   valueStored,
 } from "@reactdx/messages"
-import { fireEvent, render, within } from "@solidjs/testing-library"
+import { fireEvent, render, screen, within } from "@solidjs/testing-library"
 import { createSignal } from "solid-js"
 import { expect, test, vi } from "vitest"
 import type { Editor } from "../src/editor"
 import { Inspector } from "../src/Inspector"
 import { createInspectorStore, type InspectorCommand } from "../src/inspection"
-import type { Sources } from "../src/source"
+import type { SourceLocation, Sources } from "../src/source"
 import { createTreeStore } from "../src/tree"
 import { previewText } from "../src/value"
 
@@ -753,6 +753,59 @@ test("Open in editor opens the resolved location; a copy offers VS Code for an a
   )
   await settled()
   expect(queryByText("Copied")).toBeNull()
+})
+
+test("Open in editor uses the chosen editor, picked from its menu", async () => {
+  const opened: [SourceLocation, Editor][] = []
+  const sources: Sources = {
+    ...noSources,
+    resolve: async () => counterAt,
+    open: async (location, editor) => {
+      opened.push([location, editor])
+      return "opened"
+    },
+  }
+  const settings = createSettings()
+  const { container, getByRole, inspector, select } = setup(
+    "function",
+    null,
+    sources,
+    settings,
+  )
+  select()
+  inspector.receive(inspected(3, { props: object({}), source: frame }))
+  await settled()
+  const button = () =>
+    container.querySelector("[data-testid=open-editor]") as HTMLElement
+  expect(button().textContent).toBe("Open in editor")
+  const choose = getByRole("button", { name: "Choose editor" })
+  expect(choose.getAttribute("aria-haspopup")).toBe("menu")
+  fireEvent.click(choose)
+  const items = [
+    ...document.querySelectorAll("[role=menu] [role=menuitemradio]"),
+  ]
+  expect(items.map((item) => item.textContent)).toEqual([
+    "Auto (dev server)",
+    "VS Code",
+    "Cursor",
+    "WebStorm",
+    "Zed",
+  ])
+  expect(items.map((item) => item.getAttribute("aria-checked"))).toEqual([
+    "true",
+    "false",
+    "false",
+    "false",
+    "false",
+  ])
+  // The menu is portalled to the body, outside the container.
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Cursor" }))
+  expect(settings.editor()).toBe("cursor")
+  expect(screen.queryByRole("menu")).toBeNull()
+  expect(button().textContent).toBe("Open in Cursor")
+  fireEvent.click(button())
+  await settled()
+  expect(opened).toEqual([[counterAt, "cursor"]])
 })
 
 test("a copied relative path offers no VS Code link", async () => {

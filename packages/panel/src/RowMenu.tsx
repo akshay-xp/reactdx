@@ -1,7 +1,8 @@
 import { For, onCleanup, onMount } from "solid-js"
 import { Portal } from "solid-js/web"
 
-export type MenuItem = { label: string; run: () => void }
+// `checked` makes it one of a set of choices (a menuitemradio).
+export type MenuItem = { label: string; run: () => void; checked?: boolean }
 
 // A right-click menu at the pointer (docs/panel.md, Row menu). Closes on a
 // choice, Escape, a press elsewhere, a scroll, a resize or the panel losing focus.
@@ -14,7 +15,9 @@ export function RowMenu(props: {
   let menu!: HTMLDivElement
   // Focus goes back where it was (the row) when the menu closes.
   const before = document.activeElement as HTMLElement | null
-  const items = () => [...menu.querySelectorAll<HTMLElement>("[role=menuitem]")]
+  const items = () => [
+    ...menu.querySelectorAll<HTMLElement>("[role^=menuitem]"),
+  ]
   const outside = (event: Event) => {
     if (!menu.contains(event.target as Node)) props.onClose()
   }
@@ -65,7 +68,9 @@ export function RowMenu(props: {
           {(item) => (
             <button
               type="button"
-              role="menuitem"
+              {...(item.checked === undefined
+                ? { role: "menuitem" }
+                : { role: "menuitemradio", "aria-checked": item.checked })}
               class="block w-full px-3 py-1 text-left hover:bg-selected focus:bg-selected focus:outline-none"
               onClick={() => {
                 item.run()

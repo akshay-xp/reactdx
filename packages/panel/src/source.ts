@@ -4,6 +4,7 @@ import {
   type TraceMap,
 } from "@jridgewell/trace-mapping"
 import type { CallSite, SourceRef } from "@reactdx/messages"
+import type { Editor } from "./editor"
 
 // 1-based line and column; `file` absolute, or relative to the dev server's root.
 export type SourceLocation = { file: string; line: number; column: number }
@@ -11,7 +12,7 @@ export type SourceLocation = { file: string; line: number; column: number }
 // What the inspector needs: a page source resolved to a file, and opening it.
 export type Sources = {
   resolve(source: SourceRef): Promise<SourceLocation | null>
-  open(location: SourceLocation): Promise<"opened" | "copied">
+  open(location: SourceLocation, editor: Editor): Promise<"opened" | "copied">
   // The variable a hook call is assigned to (src/names.ts), if any.
   hookName(site: CallSite): Promise<string | null>
 }

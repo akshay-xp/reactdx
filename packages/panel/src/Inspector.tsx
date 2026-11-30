@@ -31,7 +31,7 @@ import {
   suspenseAnswer,
 } from "./answer"
 import { Empty, EmptyAction } from "./Empty"
-import { type Editor, editorUrl } from "./editor"
+import { EDITOR_NAMES, EDITORS, type Editor, editorUrl } from "./editor"
 import type { InspectorStore } from "./inspection"
 import { type PathRoot, pathKey } from "./paths"
 import { type MenuItem, RowMenu } from "./RowMenu"
@@ -46,6 +46,7 @@ import {
 } from "./source"
 import {
   ErrorGlyph,
+  Glyph,
   IconButton,
   PickGlyph,
   ReloadGlyph,
@@ -175,7 +176,8 @@ export function Inspector(props: {
     onCleanup(() => clearTimeout(timer))
   })
   const open = async (at: SourceLocation) => {
-    if ((await props.sources.open(at)) === "copied") setCopied(locationText(at))
+    if ((await props.sources.open(at, props.settings.editor())) === "copied")
+      setCopied(locationText(at))
   }
   const info = () => {
     const id = props.tree.selected()
@@ -526,13 +528,43 @@ export function Inspector(props: {
                     <span class="truncate" title={locationText(at())}>
                       {server() ? `Rendered at ${label(at())}` : label(at())}
                     </span>
-                    <button
-                      type="button"
-                      class="shrink-0 cursor-pointer text-accent hover:underline"
-                      onClick={() => open(at())}
-                    >
-                      Open in editor
-                    </button>
+                    <span class="flex shrink-0 items-center">
+                      <button
+                        type="button"
+                        data-testid="open-editor"
+                        class="cursor-pointer text-accent hover:underline"
+                        onClick={() => open(at())}
+                      >
+                        {`Open in ${EDITOR_NAMES[props.settings.editor()]}`}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Choose editor"
+                        title="Choose editor"
+                        aria-haspopup="menu"
+                        class="flex h-5 w-4 cursor-pointer items-center justify-center text-accent"
+                        onClick={(event) => {
+                          const below =
+                            event.currentTarget.getBoundingClientRect()
+                          setMenu({
+                            x: below.left,
+                            y: below.bottom,
+                            items: EDITORS.map((editor) => ({
+                              label:
+                                editor === "auto"
+                                  ? "Auto (dev server)"
+                                  : EDITOR_NAMES[editor],
+                              checked: props.settings.editor() === editor,
+                              run: () => props.settings.setEditor(editor),
+                            })),
+                          })
+                        }}
+                      >
+                        <Glyph size={12}>
+                          <path d="m6 9 6 6 6-6" />
+                        </Glyph>
+                      </button>
+                    </span>
                     <Show when={copied() === locationText(at())}>
                       <span class="shrink-0">Copied</span>
                       <Show when={editorUrl("vscode", at())}>
