@@ -45,6 +45,7 @@ export default defineContentScript({
       type: "state",
       renderers: tabState(renderers, roots),
       stale,
+      loading: document.readyState !== "complete",
     })
 
     // While a panel watches, tree batches flow over this port. The background

@@ -241,11 +241,13 @@ export const toolbarIcons = (icon: ToolbarIcon) =>
 // Content script to background, and background to panel: everything the tab's
 // document has, so the background needs no state of its own.
 // `stale`: the page loaded before ReactDX was installed or updated, so React never
-// saw the hook and only a reload can connect it.
+// saw the hook and only a reload can connect it. `loading`: the document hasn't
+// fired load, so React may still connect.
 export type TabStateMessage = {
   type: "state"
   renderers: RendererView[]
   stale?: boolean
+  loading?: boolean
 }
 
 // Toolbar title for tabs that were open when ReactDX was installed or updated.

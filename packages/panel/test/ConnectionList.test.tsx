@@ -66,6 +66,20 @@ test("no React says to reload, with a button", () => {
   expect(reloads).toBe(1)
 })
 
+test("a page still loading shows nothing, not No React, until it reports", () => {
+  const { container } = render(() => (
+    <ConnectionList
+      tree={createTreeStore()}
+      inspector={inspection()}
+      sources={sources}
+      settings={settings}
+      renderers={[]}
+      loading
+    />
+  ))
+  expect(container.textContent).toBe("")
+})
+
 test("a page open since before the install asks for a reload", () => {
   let reloads = 0
   const { container } = render(() => (

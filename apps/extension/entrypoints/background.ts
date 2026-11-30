@@ -108,6 +108,41 @@ export default defineBackground(() => {
         browser.action.setTitle({ tabId: tab.id, title: STALE_TITLE })
   })
 
+  // The tab's state, to these panels. No content script (a browser page) means
+  // no React.
+  const report = (tabId: number, ports: Iterable<Port>) =>
+    browser.tabs
+      .sendMessage(tabId, { type: "get-state" } satisfies GetStateMessage, {
+        frameId: 0,
+      })
+      .then(
+        (state: TabStateMessage) => {
+          for (const port of ports) port.postMessage(state)
+        },
+        // No relay: a browser page, a document still loading (a navigation's
+        // subscribe can beat its relay), or (Chrome) a tab open since before
+        // the install, which a reload fixes. Only that last one is loaded:
+        // the relay runs at document_start.
+        () =>
+          browser.tabs.get(tabId).then((tab) => {
+            const loading = tab.status !== "complete"
+            for (const port of ports)
+              port.postMessage({
+                type: "state",
+                renderers: [],
+                stale: isWebPage(tab.url) && !loading,
+                loading,
+              } satisfies TabStateMessage)
+          }),
+      )
+
+  // A relay stays silent without React: once the page has loaded, a watching
+  // panel learns it's not "loading" any more.
+  browser.tabs.onUpdated.addListener((tabId, change) => {
+    const ports = panels.get(tabId)
+    if (change.status === "complete" && ports) report(tabId, ports)
+  })
+
   browser.runtime.onConnect.addListener((port) => {
     if (port.name === "tree") return connectTree(port)
     if (port.name !== "panel") return
@@ -143,26 +178,7 @@ export default defineBackground(() => {
           panels.delete(tabId)
           unwatch(tabId)
         })
-        // No content script (a browser page) means no React.
-        browser.tabs
-          .sendMessage(tabId, { type: "get-state" } satisfies GetStateMessage, {
-            frameId: 0,
-          })
-          .then(
-            (state: TabStateMessage) => port.postMessage(state),
-            // No relay: a browser page, a document still loading (a navigation's
-            // subscribe can beat its relay), or (Chrome) a tab open since before
-            // the install, which a reload fixes. Only that last one is loaded:
-            // the relay runs at document_start.
-            () =>
-              browser.tabs.get(tabId).then((tab) =>
-                port.postMessage({
-                  type: "state",
-                  renderers: [],
-                  stale: isWebPage(tab.url) && tab.status === "complete",
-                } satisfies TabStateMessage),
-              ),
-          )
+        report(tabId, [port])
       },
     )
   })

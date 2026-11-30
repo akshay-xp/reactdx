@@ -40,6 +40,7 @@ onThemeChanged((kind) => apply(defaultTheme(kind)))
 
 const [renderers, setRenderers] = createSignal<RendererView[]>([])
 const [stale, setStale] = createSignal(false)
+const [loading, setLoading] = createSignal(true)
 const tree = createTreeStore()
 const tabId = browser.devtools.inspectedWindow.tabId
 // Its commands go over the current port, which the background routes to the tab.
@@ -127,6 +128,7 @@ function connect() {
       if (message.type === "state") {
         setRenderers(message.renderers)
         setStale(message.stale ?? false)
+        setLoading(message.loading ?? false)
       } else if (message.type === "picked") tree.picked(message.id)
       else if (message.type === "inspected") inspector.receive(message)
       else if (message.type === "expanded") inspector.receiveExpanded(message)
@@ -171,6 +173,7 @@ function connect() {
 browser.devtools.network.onNavigated.addListener(() => {
   setRenderers([])
   setStale(false)
+  setLoading(true)
   tree.clear()
   timeline.clear()
   subscribe(port)
@@ -233,6 +236,7 @@ render(() => {
       sources={sources}
       settings={settings}
       stale={stale()}
+      loading={loading()}
       onReload={() => browser.devtools.inspectedWindow.reload({})}
       onShowElement={elements.show}
     />
