@@ -203,3 +203,31 @@ test("/ focuses the search, unless typing in a field; Esc clears it", () => {
   expect(search.value).toBe("")
   expect(count()).toBeUndefined()
 })
+
+test("a Next.js components toggle shows Next's own components, and says how many", () => {
+  expect(setup().container.querySelector("[data-testid=next]")).toBeNull()
+
+  const tree = createTreeStore()
+  tree.apply(
+    treeBatch(1, [
+      { op: "reset" },
+      add(1, 0, "AppRouter"),
+      add(2, 1, "Router"),
+      add(3, 2, "Page"),
+    ]),
+  )
+  const { container } = render(() => <Toolbar tree={tree} />)
+  const next = container.querySelector(
+    "[data-testid=next]",
+  ) as HTMLButtonElement
+  expect(next).not.toBeNull()
+  expect(next.getAttribute("aria-label")).toBe("Show Next.js components")
+  expect(next.title).toBe("Show Next.js components · 2 hidden")
+  expect(next.getAttribute("aria-pressed")).toBe("false")
+  fireEvent.click(next)
+  expect(tree.showInternals()).toBe(true)
+  expect(next.getAttribute("aria-pressed")).toBe("true")
+  expect(next.title).toBe("Show Next.js components · 2 shown")
+  fireEvent.click(next)
+  expect(tree.showInternals()).toBe(false)
+})

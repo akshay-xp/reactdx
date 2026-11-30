@@ -66,6 +66,20 @@ export function Toolbar(props: { tree: TreeStore }) {
       >
         <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />
       </IconButton>
+      <Show when={props.tree.hiddenCount() > 0}>
+        <IconButton
+          label="Show Next.js components"
+          testid="next"
+          detail={`${props.tree.hiddenCount()} ${props.tree.showInternals() ? "shown" : "hidden"}`}
+          pressed={props.tree.showInternals()}
+          onClick={() =>
+            props.tree.setShowInternals(!props.tree.showInternals())
+          }
+        >
+          <path d="m12 3 9 5-9 5-9-5z" />
+          <path d="m3 13 9 5 9-5" />
+        </IconButton>
+      </Show>
       <IconButton
         label="Outline Suspense on the page"
         testid="outlines"
@@ -208,6 +222,8 @@ export function IconButton(props: {
   pressed?: boolean
   // Why it can't be used now: disabled, and the reason is its title.
   reason?: string
+  // Shown after the label in its title ("Show Next.js components · 2 hidden").
+  detail?: string
   onClick: () => void
   children: JSX.Element
 }) {
@@ -216,7 +232,10 @@ export function IconButton(props: {
       type="button"
       data-testid={props.testid}
       aria-label={props.label}
-      title={props.reason ?? props.label}
+      title={
+        props.reason ??
+        (props.detail ? `${props.label} · ${props.detail}` : props.label)
+      }
       disabled={props.reason !== undefined}
       aria-pressed={props.pressed}
       class="flex h-6 min-w-6 shrink-0 items-center justify-center rounded px-1 hover:bg-selected hover:text-fg disabled:opacity-50 disabled:hover:bg-transparent"
