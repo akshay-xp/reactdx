@@ -231,3 +231,41 @@ test("a Next.js components toggle shows Next's own components, and says how many
   fireEvent.click(next)
   expect(tree.showInternals()).toBe(false)
 })
+
+test("tree filters come first, then a divider, then the page overlays", () => {
+  const tree = createTreeStore()
+  tree.apply(
+    treeBatch(1, [
+      { op: "reset" },
+      add(1, 0, "AppRouter"),
+      add(2, 1, "Router"),
+      add(3, 2, "Page", 0, "server"),
+    ]),
+  )
+  const { container } = render(() => <Toolbar tree={tree} />)
+  const ids = [...container.querySelectorAll("button[data-testid]")].map(
+    (button) => button.getAttribute("data-testid"),
+  )
+  expect(ids).toEqual([
+    "pick",
+    "show-dom",
+    "next",
+    "flash",
+    "outlines",
+    "islands",
+  ])
+  const divider = container.querySelector(
+    "[data-testid=toolbar-divider]",
+  ) as Element
+  expect(divider.getAttribute("aria-hidden")).toBe("true")
+  const at = (id: string) =>
+    container.querySelector(`[data-testid=${id}]`) as Element
+  expect(
+    at("next").compareDocumentPosition(divider) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(
+    divider.compareDocumentPosition(at("flash")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})

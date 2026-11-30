@@ -3,7 +3,8 @@ import { type JSX, onCleanup, onMount, Show } from "solid-js"
 import type { TreeStore } from "./tree"
 
 // The element picker, search (Enter: next match, Shift+Enter: previous), the
-// DOM elements filter and the page outline modes (one at a time). Laid out like SnapQL's search bar.
+// tree filters (DOM elements, Next.js components) and, past a divider, the page
+// outline modes (one at a time). Laid out like SnapQL's search bar.
 export function Toolbar(props: { tree: TreeStore }) {
   const outline = (mode: OutlineMode) =>
     props.tree.setOutlines(props.tree.outlines() === mode ? undefined : mode)
@@ -80,6 +81,20 @@ export function Toolbar(props: { tree: TreeStore }) {
           <path d="m3 13 9 5 9-5" />
         </IconButton>
       </Show>
+      <span
+        aria-hidden="true"
+        data-testid="toolbar-divider"
+        class="h-4 w-px shrink-0 bg-border"
+      />
+      <IconButton
+        label="Flash renders on the page"
+        testid="flash"
+        pressed={props.tree.outlines() === "renders"}
+        onClick={() => outline("renders")}
+      >
+        <rect x="7" y="7" width="10" height="10" rx="1" />
+        <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19" />
+      </IconButton>
       <IconButton
         label="Outline Suspense on the page"
         testid="outlines"
@@ -106,15 +121,6 @@ export function Toolbar(props: { tree: TreeStore }) {
           <path d="M4 20 20 4v16z" fill="currentColor" />
         </IconButton>
       </Show>
-      <IconButton
-        label="Flash renders on the page"
-        testid="flash"
-        pressed={props.tree.outlines() === "renders"}
-        onClick={() => outline("renders")}
-      >
-        <rect x="7" y="7" width="10" height="10" rx="1" />
-        <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19" />
-      </IconButton>
     </search>
   )
 }
