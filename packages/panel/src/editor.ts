@@ -21,17 +21,27 @@ export const EDITOR_NAMES: Record<Editor, string> = {
   zed: "Zed",
 }
 
-// A scheme needs the absolute path, which only some dev servers give.
+// A scheme needs the absolute path (POSIX or Windows, with slashes), which only
+// some dev servers give.
+const WINDOWS = /^[A-Za-z]:[\\/]/
+const absolute = (file: string) =>
+  WINDOWS.test(file)
+    ? file.replaceAll("\\", "/")
+    : file.startsWith("/")
+      ? file
+      : undefined
+
 export function editorUrl(
   editor: Editor,
   location: SourceLocation,
 ): string | undefined {
-  if (editor === "auto" || !location.file.startsWith("/")) return
-  if (editor === "webstorm") {
-    const { file, line, column } = location
-    return `webstorm://open?${new URLSearchParams({ file, line: String(line), column: String(column) })}`
-  }
-  return `${editor}://file${locationText(location)}`
+  const path = absolute(location.file)
+  if (editor === "auto" || !path) return
+  const { line, column } = location
+  if (editor === "webstorm")
+    return `webstorm://open?${new URLSearchParams({ file: path, line: String(line), column: String(column) })}`
+  // A Windows path's URL starts file/C:/
+  return `${editor}://file${path.startsWith("/") ? "" : "/"}${path}:${line}:${column}`
 }
 
 // Vite's and Next's dev servers open a file in the developer's editor. Neither is

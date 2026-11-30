@@ -97,3 +97,16 @@ test("a named editor with a relative path asks the dev server, as Auto", async (
   )
   expect(launched).toEqual([])
 })
+
+test("a Windows path is absolute too, with slashes in the URL", () => {
+  for (const file of ["C:\\a\\src\\Counter.jsx", "C:/a/src/Counter.jsx"])
+    expect(editorUrl("vscode", { ...location, file })).toBe(
+      "vscode://file/C:/a/src/Counter.jsx:13:7",
+    )
+})
+
+test("WebStorm takes a Windows path as is, with slashes", () => {
+  expect(
+    editorUrl("webstorm", { ...location, file: "C:\\a\\src\\Counter.jsx" }),
+  ).toBe("webstorm://open?file=C%3A%2Fa%2Fsrc%2FCounter.jsx&line=13&column=7")
+})
