@@ -204,7 +204,7 @@ test("Only <selected> limits the list to the selected node's renders", () => {
   expect(seqs()).toEqual(["3", "1"])
 })
 
-test("the detail says the cause and the cost; renders with no reason hide behind one line", () => {
+test("the detail says the cause, when and the cost; wasted renders hide behind their chip", () => {
   const { timeline, revealed, container } = setup()
   const text = (testid: string) =>
     [...container.querySelectorAll(`[data-testid=${testid}]`)].map(
@@ -237,23 +237,27 @@ test("the detail says the cause and the cost; renders with no reason hide behind
   expect(headline.querySelector("[data-testid=commit-time]")?.textContent).toBe(
     "now",
   )
-  expect(text("commit-cost")).toEqual([
-    "4 components rendered · 1 had a reason, 3 only because a parent rendered",
-  ])
+  expect(text("commit-cost")).toEqual([])
+  expect(text("chip")).toEqual(["4 rendered", "1 with a reason"])
   expect(text("commit-render")).toEqual(["Counter State changed"])
-  expect(text("commit-hidden")).toEqual(["3 wasted, hidden"])
+  expect(text("commit-hidden")).toEqual([])
+  expect(container.querySelector("input[type=checkbox]")).toBeNull()
   // The cause's name, then the render's.
   for (const link of screen.getAllByRole("button", { name: "Counter" }))
     fireEvent.click(link)
   expect(revealed).toEqual([2, 2])
-  fireEvent.click(
-    screen.getByRole("checkbox", { name: "Hide renders with no reason" }),
-  )
+  const wastedChip = screen.getByRole("button", { name: "3 wasted · hidden" })
+  expect(wastedChip.getAttribute("aria-pressed")).toBe("true")
+  fireEvent.click(wastedChip)
   expect(text("commit-render")).toHaveLength(4)
-  expect(text("commit-hidden")).toEqual([])
+  expect(wastedChip.textContent).toBe("3 wasted · shown")
+  expect(wastedChip.getAttribute("aria-pressed")).toBe("false")
   timeline.pick(2)
   timeline.receiveCommitted(committed(2, [{ id: 1, kinds: ["mount"] }], []))
   expect(text("commit-trigger")).toEqual(["Root render"])
+  // Nothing wasted, no wasted chip.
+  expect(text("chip")).toEqual(["1 rendered", "1 with a reason"])
+  expect(screen.queryByRole("button", { name: /wasted · / })).toBeNull()
 })
 
 test("the toolbar filters to updates with wasted renders, and clears", () => {

@@ -413,10 +413,6 @@ function Detail(props: {
     hide()
       ? props.detail.renders.filter((render) => !isWasted(render))
       : props.detail.renders
-  const cost = () => {
-    const all = props.detail.renders.length
-    return `${all} ${all === 1 ? "component" : "components"} rendered · ${all - wasted()} had a reason, ${wasted()} only because a parent rendered`
-  }
   return (
     <div class="flex flex-col gap-3 font-mono">
       <div class="flex flex-col gap-1">
@@ -445,22 +441,27 @@ function Detail(props: {
             {props.time}
           </span>
         </div>
-        <p data-testid="commit-cost" class="text-muted">
-          {cost()}
-        </p>
+        {/* What it cost; wasted renders hide behind their chip. */}
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span data-testid="chip" class="rounded bg-surface px-1.5">
+            {`${props.detail.renders.length} rendered`}
+          </span>
+          <span data-testid="chip" class="rounded bg-surface px-1.5">
+            {`${props.detail.renders.length - wasted()} with a reason`}
+          </span>
+          <Show when={wasted()}>
+            <button
+              type="button"
+              aria-pressed={hide()}
+              class="cursor-pointer rounded border border-border px-1.5 text-waiting hover:bg-surface"
+              onClick={() => setHide(!hide())}
+            >
+              {`${wasted()} wasted · ${hide() ? "hidden" : "shown"}`}
+            </button>
+          </Show>
+        </div>
       </div>
       <div>
-        <div class="flex items-center gap-2 pb-1">
-          <h3 class="text-muted">What rendered</h3>
-          <label class="ml-auto flex items-center gap-1 text-muted">
-            <input
-              type="checkbox"
-              checked={hide()}
-              onChange={(event) => setHide(event.currentTarget.checked)}
-            />
-            Hide renders with no reason
-          </label>
-        </div>
         <For each={cascade(shown(), props.tree)}>
           {(line) => (
             <p
@@ -476,11 +477,6 @@ function Detail(props: {
             </p>
           )}
         </For>
-        <Show when={hide() && wasted()}>
-          <p data-testid="commit-hidden" class="text-muted">
-            {wasted()} wasted, hidden
-          </p>
-        </Show>
       </div>
     </div>
   )
