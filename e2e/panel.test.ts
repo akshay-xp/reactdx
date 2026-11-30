@@ -262,19 +262,15 @@ describe("fixture:next /shop tree", {
         !names(t).includes("AppRouter")
       const text = await until(panel, listed, 15_000)
       assert.ok(listed(text), text)
-      assert.match(text, /\d+ Next\.js components hidden/)
-      // The footer is no component, in whichever copy's text it ends.
-      assert.ok(
-        parseCopies(text).every((c) => !c.names.includes("Next.js")),
-        text,
-      )
+      const toggle = "Show Next.js components"
+      assert.match((await panel.described(toggle)).description, /· \d+ hidden$/)
 
-      await panel.press("Show")
+      await panel.press(toggle)
       const all = (t: string) =>
         names(t).includes("AppRouter") && names(t).includes("ServerRoot")
       const shown = await until(panel, all)
       assert.ok(all(shown), shown)
-      await panel.press("Hide")
+      await panel.press(toggle)
       const hidden = await until(panel, (t) => !names(t).includes("AppRouter"))
       assert.ok(!names(hidden).includes("AppRouter"), hidden)
     } finally {
@@ -305,7 +301,7 @@ describe("fixture:18 DOM elements filter", {
         assert.equal(names(text), want, text)
       }
       await expectNames(["App", "Counter"])
-      assert.ok(!(await panel()).includes("Next.js components"))
+      await assert.rejects(panel.pressed("Show Next.js components"))
       await panel.press("Show DOM elements")
       await expectNames(["App", "p", "Counter", "button"])
       await panel.press("Show DOM elements")

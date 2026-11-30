@@ -241,9 +241,8 @@ for (const { port } of fixtures.filter((f) => f.fixture === "next"))
     )
     try {
       // Next's own components make the tree wide: shown, not hidden (M7 #78).
-      await until(panel, (t) => t.includes("Next.js components hidden"))
-      await panel.press("Show")
-      await until(panel, (t) => t.includes("Next.js components shown"))
+      await panel.press("Show Next.js components")
+      await until(panel, (t) => t.includes("AppRouter"))
       await selectListed(panel, "Counter", (t) => t.includes("State: 0"))
       const layout = await panel.frame?.evaluate(() => {
         const pane = document.querySelector("[data-testid=trees]") as Element

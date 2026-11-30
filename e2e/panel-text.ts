@@ -135,7 +135,10 @@ export async function openPanelText(
     // A button by its name, or a checkbox by its label's text.
     const button = (name: string) =>
       `[...document.querySelectorAll("button, input[type=checkbox]")].find((el) => !el.closest("[hidden]") && (el.getAttribute("aria-label") ?? (el.labels?.[0] ?? el).textContent.trim()) === ${json(name)})`
+    // Waits for the button, as Firefox's press does: a toggle can come a
+    // moment after the tree (the Next.js one with its first internals).
     const press = async (name: string) => {
+      await frame.waitForFunction(`Boolean(${button(name)})`, { timeout: 5000 })
       await frame.evaluate(`${button(name)}.click()`)
     }
     const type = async (label: string, text: string) => {
@@ -630,16 +633,12 @@ export type Copy = { heading: string; commits: number[]; names: string[] }
 
 const HEADING = /React (\S+) (development|production) (\S+)/g
 const ROOT = /Root \d+ (\d+) updates/g
-const LEGEND = "Numbers: renders since DevTools opened"
-// The legend bar's hidden-internals count and toggle (Next pages).
-const HIDDEN = / · \d+ Next\.js components (hidden|shown) (Show|Hide)/
 // A Suspense row's wait chip (M7 #80): not a name.
 const WAIT = / (waiting|arrived in) \d+(\.\d)?( ms|s)/g
 
 // "React 18.3.1 development react-dom Root 1 3 commits App Counter 2 ..." into
 // copies: each root's commit count, and the component names listed under its
-// roots (not the rows' render counts or Suspense waits, nor the legend and
-// hidden count under the trees).
+// roots (not the rows' render counts or Suspense waits).
 export function parseCopies(text: string): Copy[] {
   const headings = [...text.matchAll(HEADING)]
   return headings.map((match, i) => {
@@ -654,8 +653,6 @@ export function parseCopies(text: string): Copy[] {
       commits: [...segment.matchAll(ROOT)].map(([, n]) => Number(n)),
       names: segment
         .replace(ROOT, " ")
-        .replace(LEGEND, " ")
-        .replace(HIDDEN, " ")
         .replace(WAIT, " ")
         .split(" ")
         .filter((name) => name && !/^\d+$/.test(name)),

@@ -133,11 +133,7 @@ test("a row wider than the pane is scrolled to its start", {
   const { browser, frame } = await nextPanel()
   try {
     // SegmentTrieNode is one of Next's own: shown, not hidden (M7 #78).
-    const show = await frame.waitForFunction(() =>
-      [...document.querySelectorAll("button")].find(
-        (button) => button.textContent === "Show",
-      ),
-    )
+    const show = await frame.waitForSelector("[data-testid=next]")
     await (show as ElementHandle<HTMLButtonElement>).click()
     // Narrower than the deep SegmentTrieNode row with its key.
     await frame.evaluate(() => {

@@ -261,13 +261,10 @@ if (fixtures.some((f) => f.fixture === "next"))
   })
 
 for (const { port } of fixtures.filter((f) => f.fixture === "19"))
-  test("19: the islands mode is unavailable without Server Components, and says why", async () => {
+  test("19: no islands toggle without Server Components", async () => {
     const { browser, panel } = await suspensePage(port)
     try {
-      assert.deepEqual(await panel.described("Light client islands"), {
-        disabled: true,
-        description: "No Server Components on this page",
-      })
+      await assert.rejects(panel.pressed("Light client islands"))
     } finally {
       await browser.close()
     }
