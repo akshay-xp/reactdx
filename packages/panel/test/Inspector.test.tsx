@@ -816,9 +816,11 @@ test("Open in editor uses the chosen editor, picked from its menu", async () => 
     "Cursor",
     "WebStorm",
     "Zed",
+    "Custom…",
   ])
   expect(items.map((item) => item.getAttribute("aria-checked"))).toEqual([
     "true",
+    "false",
     "false",
     "false",
     "false",
@@ -831,7 +833,82 @@ test("Open in editor uses the chosen editor, picked from its menu", async () => 
   expect(button().textContent).toBe("Open in Cursor")
   fireEvent.click(button())
   await settled()
-  expect(opened).toEqual([[counterAt, { editor: "cursor" }]])
+  expect(opened).toEqual([[counterAt, { editor: "cursor", template: "" }]])
+})
+
+test("Custom… opens a modal for the URL template; Save picks the custom editor", async () => {
+  const opened: EditorChoice[] = []
+  const sources: Sources = {
+    ...noSources,
+    resolve: async () => counterAt,
+    open: async (_, choice) => {
+      opened.push(choice)
+      return "opened"
+    },
+  }
+  const settings = createSettings()
+  const { container, getByRole, inspector, select } = setup(
+    "function",
+    null,
+    sources,
+    settings,
+  )
+  select()
+  inspector.receive(inspected(3, { props: object({}), source: frame }))
+  await settled()
+  // A click focuses the button in a browser, not in jsdom.
+  const choose = () => {
+    const chevron = getByRole("button", { name: "Choose editor" })
+    chevron.focus()
+    fireEvent.click(chevron)
+  }
+  choose()
+  const custom = screen.getByRole("menuitemradio", { name: "Custom…" })
+  expect(custom.getAttribute("aria-checked")).toBe("false")
+  fireEvent.click(custom)
+  const dialog = screen.getByRole("dialog", { name: "Custom editor" })
+  expect(dialog.getAttribute("aria-modal")).toBe("true")
+  const field = within(dialog).getByRole("textbox", { name: "URL template" })
+  expect(document.activeElement).toBe(field)
+  const save = within(dialog).getByRole("button", {
+    name: "Save",
+  }) as HTMLButtonElement
+  expect(save.disabled).toBe(true)
+  fireEvent.input(field, {
+    target: { value: "idea://open?file={path}&line={line}" },
+  })
+  expect(dialog.textContent).toContain(
+    "Counter opens idea://open?file=/a/src/Counter.jsx&line=13",
+  )
+  expect(save.disabled).toBe(false)
+  fireEvent.click(save)
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(settings.editor()).toBe("custom")
+  expect(settings.editorTemplate()).toBe("idea://open?file={path}&line={line}")
+  const button = container.querySelector(
+    "[data-testid=open-editor]",
+  ) as HTMLElement
+  expect(button.textContent).toBe("Open in custom editor")
+  fireEvent.click(button)
+  await settled()
+  expect(opened).toEqual([
+    { editor: "custom", template: "idea://open?file={path}&line={line}" },
+  ])
+
+  // Opened again it holds the template; Escape cancels without a change.
+  choose()
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Custom…" }))
+  const again = screen.getByRole("textbox", { name: "URL template" })
+  expect((again as HTMLInputElement).value).toBe(
+    "idea://open?file={path}&line={line}",
+  )
+  fireEvent.input(again, { target: { value: "x://{path}" } })
+  fireEvent.keyDown(again, { key: "Escape" })
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(document.activeElement).toBe(
+    getByRole("button", { name: "Choose editor" }),
+  )
+  expect(settings.editorTemplate()).toBe("idea://open?file={path}&line={line}")
 })
 
 test("a copied relative path offers no VS Code link", async () => {

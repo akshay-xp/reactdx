@@ -1,8 +1,14 @@
-import { For, onCleanup, onMount } from "solid-js"
+import { For, onCleanup, onMount, Show } from "solid-js"
 import { Portal } from "solid-js/web"
 
-// `checked` makes it one of a set of choices (a menuitemradio).
-export type MenuItem = { label: string; run: () => void; checked?: boolean }
+// `checked` makes it one of a set of choices (a menuitemradio); `separated`
+// draws a line above it.
+export type MenuItem = {
+  label: string
+  run: () => void
+  checked?: boolean
+  separated?: boolean
+}
 
 // A right-click menu at the pointer (docs/panel.md, Row menu). Closes on a
 // choice, Escape, a press elsewhere, a scroll, a resize or the panel losing focus.
@@ -38,7 +44,7 @@ export function RowMenu(props: {
     document.removeEventListener("scroll", close, true)
     window.removeEventListener("blur", close)
     window.removeEventListener("resize", close)
-    // Unless the chosen item moved focus on (a rename's input).
+    // Unless focus already moved on elsewhere.
     const at = document.activeElement
     const kept = !at || at === document.body || menu.contains(at)
     if (kept && before?.isConnected) before.focus()
@@ -66,19 +72,26 @@ export function RowMenu(props: {
       >
         <For each={props.items}>
           {(item) => (
-            <button
-              type="button"
-              {...(item.checked === undefined
-                ? { role: "menuitem" }
-                : { role: "menuitemradio", "aria-checked": item.checked })}
-              class="block w-full px-3 py-1 text-left hover:bg-selected focus:bg-selected focus:outline-none"
-              onClick={() => {
-                item.run()
-                props.onClose()
-              }}
-            >
-              {item.label}
-            </button>
+            <>
+              <Show when={item.separated}>
+                <hr class="my-1 border-border" />
+              </Show>
+              <button
+                type="button"
+                {...(item.checked === undefined
+                  ? { role: "menuitem" }
+                  : { role: "menuitemradio", "aria-checked": item.checked })}
+                class="block w-full px-3 py-1 text-left hover:bg-selected focus:bg-selected focus:outline-none"
+                // Closed first, so focus is back where it was before the item
+                // runs: what it opens (a dialog) returns focus there too.
+                onClick={() => {
+                  props.onClose()
+                  item.run()
+                }}
+              >
+                {item.label}
+              </button>
+            </>
           )}
         </For>
       </div>

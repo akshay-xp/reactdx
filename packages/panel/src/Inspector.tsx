@@ -30,6 +30,7 @@ import {
   type Part,
   suspenseAnswer,
 } from "./answer"
+import { EditorDialog } from "./EditorDialog"
 import { Empty, EmptyAction } from "./Empty"
 import { EDITOR_NAMES, type Editor, editorUrl, PRESETS } from "./editor"
 import type { InspectorStore } from "./inspection"
@@ -170,6 +171,8 @@ export function Inspector(props: {
     const latest = resolved.latest
     return latest && latest.key === sourceKey() ? latest.location : undefined
   }
+  // Where the custom editor's dialog is open for (its URL's example).
+  const [customAt, setCustomAt] = createSignal<SourceLocation>()
   // The location last copied because no dev server opened it.
   const [copied, setCopied] = createSignal<string>()
   // Names a stored value's global for a few seconds.
@@ -180,8 +183,10 @@ export function Inspector(props: {
   })
   const open = async (at: SourceLocation) => {
     if (
-      (await props.sources.open(at, { editor: props.settings.editor() })) ===
-      "copied"
+      (await props.sources.open(at, {
+        editor: props.settings.editor(),
+        template: props.settings.editorTemplate(),
+      })) === "copied"
     )
       setCopied(locationText(at))
   }
@@ -535,14 +540,22 @@ export function Inspector(props: {
                           setMenu({
                             x: below.left,
                             y: below.bottom,
-                            items: PRESETS.map((editor) => ({
-                              label:
-                                editor === "auto"
-                                  ? "Auto (dev server)"
-                                  : EDITOR_NAMES[editor],
-                              checked: props.settings.editor() === editor,
-                              run: () => props.settings.setEditor(editor),
-                            })),
+                            items: [
+                              ...PRESETS.map((editor) => ({
+                                label:
+                                  editor === "auto"
+                                    ? "Auto (dev server)"
+                                    : EDITOR_NAMES[editor],
+                                checked: props.settings.editor() === editor,
+                                run: () => props.settings.setEditor(editor),
+                              })),
+                              {
+                                label: "Custom…",
+                                checked: props.settings.editor() === "custom",
+                                separated: true,
+                                run: () => setCustomAt(at()),
+                              },
+                            ],
                           })
                         }}
                       >
@@ -873,6 +886,20 @@ export function Inspector(props: {
                 )}
               </Show>
             </div>
+            <Show when={customAt()}>
+              {(at) => (
+                <EditorDialog
+                  template={props.settings.editorTemplate()}
+                  name={node().name}
+                  location={at()}
+                  onSave={(template) => {
+                    props.settings.setEditorTemplate(template)
+                    props.settings.setEditor("custom")
+                  }}
+                  onClose={() => setCustomAt(undefined)}
+                />
+              )}
+            </Show>
             <Show when={menu()}>
               {(at) => (
                 <RowMenu
