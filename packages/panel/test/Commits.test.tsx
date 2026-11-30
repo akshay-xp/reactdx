@@ -227,6 +227,16 @@ test("the detail says the cause and the cost; renders with no reason hide behind
     ),
   )
   expect(text("commit-trigger")).toEqual(["Counter set State #1: 3 → 4"])
+  // The trigger and when, on one line.
+  const headline = container.querySelector(
+    "[data-testid=commit-headline]",
+  ) as HTMLElement
+  expect(
+    headline.querySelector("[data-testid=commit-trigger]")?.textContent,
+  ).toBe("Counter set State #1: 3 → 4")
+  expect(headline.querySelector("[data-testid=commit-time]")?.textContent).toBe(
+    "now",
+  )
   expect(text("commit-cost")).toEqual([
     "4 components rendered · 1 had a reason, 3 only because a parent rendered",
   ])

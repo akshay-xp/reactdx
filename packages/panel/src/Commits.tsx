@@ -38,6 +38,13 @@ export function Commits(props: {
     return id === undefined ? undefined : props.tree.info(id)?.name
   }
   const when = (commit: CommitSummary) => ago(props.now() - commit.time)
+  // The picked update's time, for its detail.
+  const pickedTime = () => {
+    const commit = props.timeline
+      .commits()
+      .find((commit) => commit.seq === props.timeline.picked())
+    return commit ? when(commit) : ""
+  }
   const changeText = (commit: CommitSummary) =>
     commit.change
       ? `${previewText(commit.change.old)} → ${previewText(commit.change.new)}`
@@ -267,6 +274,7 @@ export function Commits(props: {
             {(detail) => (
               <Detail
                 detail={detail()}
+                time={pickedTime()}
                 tree={props.tree}
                 onReveal={props.onReveal}
               />
@@ -386,6 +394,8 @@ function Toggle(props: {
 // behind one line unless asked for.
 function Detail(props: {
   detail: CommitDetail
+  // When it happened ("now", "3m ago").
+  time: string
   tree: TreeStore
   onReveal: (id: number) => void
 }) {
@@ -410,24 +420,31 @@ function Detail(props: {
   return (
     <div class="flex flex-col gap-3 font-mono">
       <div class="flex flex-col gap-1">
-        <For
-          each={props.detail.updaters}
-          fallback={<p data-testid="commit-trigger">Root render</p>}
-        >
-          {(updater) => (
-            <p data-testid="commit-trigger" class="break-words">
-              <Name id={updater.id} />
-              {updater.hooks.length
-                ? ` set ${updater.hooks
-                    .map(
-                      (hook) =>
-                        `${hook.name}: ${previewText(hook.old)} → ${previewText(hook.new)}`,
-                    )
-                    .join(", ")}`
-                : " updated"}
-            </p>
-          )}
-        </For>
+        <div data-testid="commit-headline" class="flex items-baseline gap-2">
+          <div class="flex min-w-0 flex-col">
+            <For
+              each={props.detail.updaters}
+              fallback={<p data-testid="commit-trigger">Root render</p>}
+            >
+              {(updater) => (
+                <p data-testid="commit-trigger" class="break-words">
+                  <Name id={updater.id} />
+                  {updater.hooks.length
+                    ? ` set ${updater.hooks
+                        .map(
+                          (hook) =>
+                            `${hook.name}: ${previewText(hook.old)} → ${previewText(hook.new)}`,
+                        )
+                        .join(", ")}`
+                    : " updated"}
+                </p>
+              )}
+            </For>
+          </div>
+          <span data-testid="commit-time" class="ml-auto shrink-0 text-muted">
+            {props.time}
+          </span>
+        </div>
         <p data-testid="commit-cost" class="text-muted">
           {cost()}
         </p>
