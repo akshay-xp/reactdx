@@ -7,6 +7,31 @@ export type EditorIO = {
   copy(text: string): void
 }
 
+// Auto asks the dev server (openInEditor); the rest open by URL scheme.
+export const EDITORS = ["auto", "vscode", "cursor", "webstorm", "zed"] as const
+export type Editor = (typeof EDITORS)[number]
+
+export const EDITOR_NAMES: Record<Editor, string> = {
+  auto: "editor",
+  vscode: "VS Code",
+  cursor: "Cursor",
+  webstorm: "WebStorm",
+  zed: "Zed",
+}
+
+// A scheme needs the absolute path, which only some dev servers give.
+export function editorUrl(
+  editor: Editor,
+  location: SourceLocation,
+): string | undefined {
+  if (editor === "auto" || !location.file.startsWith("/")) return
+  if (editor === "webstorm") {
+    const { file, line, column } = location
+    return `webstorm://open?${new URLSearchParams({ file, line: String(line), column: String(column) })}`
+  }
+  return `${editor}://file${locationText(location)}`
+}
+
 // Vite's and Next's dev servers open a file in the developer's editor. Neither is
 // detected: each is asked in turn, and only an empty 2xx counts (an app's
 // catch-all page doesn't). Otherwise `file:line:column` goes to the clipboard.

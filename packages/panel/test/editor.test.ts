@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { type EditorIO, openInEditor } from "../src/editor.ts"
+import { type EditorIO, editorUrl, openInEditor } from "../src/editor.ts"
 
 const origin = "http://localhost:5218"
 const location = { file: "/a/src/Counter.jsx", line: 13, column: 7 }
@@ -57,4 +57,24 @@ test.each<[string, Record<string, () => Response | Promise<Response>>]>([
   const { editor, copied } = io(routes)
   expect(await openInEditor(location, editor)).toBe("copied")
   expect(copied).toEqual(["/a/src/Counter.jsx:13:7"])
+})
+
+test("each named editor has a URL for an absolute location", () => {
+  expect(editorUrl("vscode", location)).toBe(
+    "vscode://file/a/src/Counter.jsx:13:7",
+  )
+  expect(editorUrl("cursor", location)).toBe(
+    "cursor://file/a/src/Counter.jsx:13:7",
+  )
+  expect(editorUrl("zed", location)).toBe("zed://file/a/src/Counter.jsx:13:7")
+  expect(editorUrl("webstorm", location)).toBe(
+    "webstorm://open?file=%2Fa%2Fsrc%2FCounter.jsx&line=13&column=7",
+  )
+})
+
+test("Auto, or a relative path, has no editor URL", () => {
+  expect(editorUrl("auto", location)).toBeUndefined()
+  const relative = { ...location, file: "src/Counter.jsx" }
+  for (const editor of ["vscode", "cursor", "webstorm", "zed"] as const)
+    expect(editorUrl(editor, relative)).toBeUndefined()
 })

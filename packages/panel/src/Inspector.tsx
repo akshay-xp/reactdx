@@ -31,6 +31,7 @@ import {
   suspenseAnswer,
 } from "./answer"
 import { Empty, EmptyAction } from "./Empty"
+import { editorUrl } from "./editor"
 import type { InspectorStore } from "./inspection"
 import { type PathRoot, pathKey } from "./paths"
 import { type MenuItem, RowMenu } from "./RowMenu"
@@ -531,13 +532,15 @@ export function Inspector(props: {
                     </button>
                     <Show when={copied() === locationText(at())}>
                       <span class="shrink-0">Copied</span>
-                      <Show when={at().file.startsWith("/")}>
-                        <a
-                          class="shrink-0 text-accent hover:underline"
-                          href={`vscode://file${locationText(at())}`}
-                        >
-                          VS Code
-                        </a>
+                      <Show when={editorUrl("vscode", at())}>
+                        {(href) => (
+                          <a
+                            class="shrink-0 text-accent hover:underline"
+                            href={href()}
+                          >
+                            VS Code
+                          </a>
+                        )}
                       </Show>
                     </Show>
                   </div>
