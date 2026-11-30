@@ -81,20 +81,17 @@ export function Toolbar(props: { tree: TreeStore }) {
           stroke-dasharray="3 2"
         />
       </IconButton>
-      <IconButton
-        label="Light client islands"
-        testid="islands"
-        reason={
-          props.tree.hasServers()
-            ? undefined
-            : "No Server Components on this page"
-        }
-        pressed={props.tree.outlines() === "islands"}
-        onClick={() => outline("islands")}
-      >
-        <rect x="4" y="4" width="16" height="16" rx="1" />
-        <path d="M4 20 20 4v16z" fill="currentColor" />
-      </IconButton>
+      <Show when={props.tree.hasServers()}>
+        <IconButton
+          label="Light client islands"
+          testid="islands"
+          pressed={props.tree.outlines() === "islands"}
+          onClick={() => outline("islands")}
+        >
+          <rect x="4" y="4" width="16" height="16" rx="1" />
+          <path d="M4 20 20 4v16z" fill="currentColor" />
+        </IconButton>
+      </Show>
       <IconButton
         label="Flash renders on the page"
         testid="flash"
