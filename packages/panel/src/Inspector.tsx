@@ -120,9 +120,9 @@ export const KIND_TEXT: Record<RenderKind, string> = {
   force: "Forced",
 }
 const WHY = "Renders"
-// A line in a Server Component's Awaited or Client components section.
-const SERVER_ROW =
-  "flex min-h-5 items-center whitespace-nowrap pr-2 pl-6 font-mono"
+// A line in a Server Component's sections. Not flex: flex drops the spaces
+// between its key and value.
+const SERVER_ROW = "truncate pr-2 pl-6 font-mono leading-5"
 // The detail behind one-line summaries until opened.
 const FOLDED = [WHY, "Context", "Rendered by"]
 // A prop change that's only a new reference (M6 #62), which still re-renders a
