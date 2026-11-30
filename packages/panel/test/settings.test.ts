@@ -1,17 +1,17 @@
 import { expect, test } from "vitest"
-import { createSettings } from "../src/settings.ts"
+import { createSettings, type StoredSettings } from "../src/settings.ts"
 
-// A store whose stored value arrives when `arrive` is called.
-function slowStore(stored: boolean | undefined) {
-  const saved: boolean[] = []
+// A store whose stored values arrive when `arrive` is called.
+function slowStore(stored: StoredSettings) {
+  const saved: StoredSettings[] = []
   let arrive = () => {}
   const store = {
     get: () =>
-      new Promise<boolean | undefined>((resolve) => {
+      new Promise<StoredSettings>((resolve) => {
         arrive = () => resolve(stored)
       }),
-    set: (on: boolean) => {
-      saved.push(on)
+    set: (values: StoredSettings) => {
+      saved.push(values)
     },
   }
   return { store, saved, arrive: () => arrive() }
@@ -19,7 +19,7 @@ function slowStore(stored: boolean | undefined) {
 const settled = () => new Promise((resolve) => setTimeout(resolve))
 
 test("hook names start off, then take the stored value", async () => {
-  const { store, arrive } = slowStore(true)
+  const { store, arrive } = slowStore({ hookNames: true })
   const settings = createSettings(store)
   expect(settings.hookNames()).toBe(false)
   arrive()
@@ -28,11 +28,48 @@ test("hook names start off, then take the stored value", async () => {
 })
 
 test("a change is saved, and a stored value arriving later doesn't undo it", async () => {
-  const { store, saved, arrive } = slowStore(false)
+  const { store, saved, arrive } = slowStore({ hookNames: false })
   const settings = createSettings(store)
   settings.setHookNames(true)
   arrive()
   await settled()
   expect(settings.hookNames()).toBe(true)
-  expect(saved).toEqual([true])
+  expect(saved).toEqual([{ hookNames: true }])
+})
+
+test("the editor starts Auto, then takes the stored one", async () => {
+  const { store, arrive } = slowStore({ editor: "cursor" })
+  const settings = createSettings(store)
+  expect(settings.editor()).toBe("auto")
+  arrive()
+  await settled()
+  expect(settings.editor()).toBe("cursor")
+})
+
+test("a chosen editor is saved and kept over a late stored one", async () => {
+  const { store, saved, arrive } = slowStore({ editor: "cursor" })
+  const settings = createSettings(store)
+  settings.setEditor("zed")
+  arrive()
+  await settled()
+  expect(settings.editor()).toBe("zed")
+  expect(saved).toEqual([{ editor: "zed" }])
+})
+
+test("each setting keeps its own change: hook names don't block the editor", async () => {
+  const { store, arrive } = slowStore({ hookNames: false, editor: "webstorm" })
+  const settings = createSettings(store)
+  settings.setHookNames(true)
+  arrive()
+  await settled()
+  expect(settings.hookNames()).toBe(true)
+  expect(settings.editor()).toBe("webstorm")
+})
+
+test("an unknown stored editor stays Auto", async () => {
+  const { store, arrive } = slowStore({ editor: "vim" })
+  const settings = createSettings(store)
+  arrive()
+  await settled()
+  expect(settings.editor()).toBe("auto")
 })

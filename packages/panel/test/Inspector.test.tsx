@@ -10,6 +10,7 @@ import {
 import { fireEvent, render, within } from "@solidjs/testing-library"
 import { createSignal } from "solid-js"
 import { expect, test, vi } from "vitest"
+import type { Editor } from "../src/editor"
 import { Inspector } from "../src/Inspector"
 import { createInspectorStore, type InspectorCommand } from "../src/inspection"
 import type { Sources } from "../src/source"
@@ -32,7 +33,8 @@ const object = (
 // Settings held in a signal, as main.tsx holds them (stored there).
 function createSettings(hookNames = false) {
   const [on, set] = createSignal(hookNames)
-  return { hookNames: on, setHookNames: set }
+  const [editor, setEditor] = createSignal<Editor>("auto")
+  return { hookNames: on, setHookNames: set, editor, setEditor }
 }
 
 // Sources that resolve nothing and open everything, unless a test says otherwise.

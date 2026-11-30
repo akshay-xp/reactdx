@@ -93,12 +93,9 @@ const sources: Sources = {
 }
 // Kept across panel opens.
 const settings = createSettings({
-  get: () =>
-    browser.storage.local
-      .get("hookNames")
-      .then((stored) => stored.hookNames as boolean | undefined),
-  set: (on) => {
-    browser.storage.local.set({ hookNames: on })
+  get: () => browser.storage.local.get(["hookNames", "editor"]),
+  set: (values) => {
+    browser.storage.local.set(values)
   },
 })
 // The mark times the first rows (e2e/perf.test.ts).

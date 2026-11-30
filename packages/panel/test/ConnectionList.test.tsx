@@ -19,7 +19,12 @@ const inspection = () =>
     () => {},
     () => {},
   )
-const settings = { hookNames: () => false, setHookNames: () => {} }
+const settings = {
+  hookNames: () => false,
+  setHookNames: () => {},
+  editor: () => "auto" as const,
+  setEditor: () => {},
+}
 const sources: Sources = {
   resolve: async () => null,
   open: async () => "opened",

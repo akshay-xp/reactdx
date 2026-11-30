@@ -31,7 +31,7 @@ import {
   suspenseAnswer,
 } from "./answer"
 import { Empty, EmptyAction } from "./Empty"
-import { editorUrl } from "./editor"
+import { type Editor, editorUrl } from "./editor"
 import type { InspectorStore } from "./inspection"
 import { type PathRoot, pathKey } from "./paths"
 import { type MenuItem, RowMenu } from "./RowMenu"
@@ -98,6 +98,9 @@ function paintMatches(root: HTMLElement, query: () => string) {
 export type Settings = {
   hookNames(): boolean
   setHookNames(on: boolean): void
+  // What Open in editor opens with (src/editor.ts).
+  editor(): Editor
+  setEditor(editor: Editor): void
 }
 
 const STORED_MS = 4000
