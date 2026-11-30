@@ -102,7 +102,7 @@ const sections = (container: Element) =>
   [...container.querySelectorAll("[data-testid=section]")].map(
     (section) => section.querySelector("button")?.textContent,
   )
-// The Rendered by section's owners (the header names the nearest too).
+// The Rendered by section's owners (the context line names the nearest too).
 const renderedBy = (container: Element) => [
   ...(container
     .querySelector("[data-path='section:Rendered by']")
@@ -133,10 +133,28 @@ test("empty states say what to do; the first offers the picker", () => {
   )
 })
 
-test("the header names the node, its kind and key", () => {
-  const { getByTestId, select } = setup("memo", "a")
+test("the header names the node and its kind; its key reads on the context line", () => {
+  const { getByTestId, inspector, select } = setup("memo", "a")
   select()
-  expect(getByTestId("inspector-header").textContent).toBe('Countermemokey="a"')
+  inspector.receive(inspected(3, { props: object({}) }))
+  expect(getByTestId("inspector-header").textContent).toBe("Countermemo")
+  expect(getByTestId("context").textContent).toBe('key="a"')
+})
+
+test("no key and no owners, no context line", () => {
+  const { container, inspector, select } = setup()
+  select()
+  inspector.receive(inspected(3, { props: object({}) }))
+  expect(container.querySelector("[data-testid=context]")).toBeNull()
+})
+
+test("a key and owners share the context line", () => {
+  const { getByTestId, inspector, select } = setup("function", "a")
+  select()
+  inspector.receive(
+    inspected(3, { props: object({}), owners: [{ id: null, name: "App" }] }),
+  )
+  expect(getByTestId("context").textContent).toBe('key="a" · in App')
 })
 
 test("Props then State, one row per value", () => {
@@ -2124,7 +2142,7 @@ test("Renders, Context and Rendered by start folded, each with a summary", () =>
   expect(sections(container)[1]).toBe("Hooks State, Effect")
 })
 
-test("the header says where the component sits: its nearest two owners", () => {
+test("the context line says where the component sits: its nearest two owners", () => {
   const { container, inspector, tree, select } = setup()
   tree.apply(
     treeBatch(2, [
@@ -2146,7 +2164,9 @@ test("the header says where the component sits: its nearest two owners", () => {
   select()
   const header = () =>
     container.querySelector("[data-testid=inspector-header]") as HTMLElement
-  const where = () => header().querySelector("[data-testid=owners]")
+  const context = () =>
+    container.querySelector("[data-testid=context]") as HTMLElement
+  const where = () => context()?.querySelector("[data-testid=owners]") ?? null
   inspector.receive(inspected(3, { props: object({}) }))
   expect(where()).toBeNull()
   inspector.receive(
@@ -2160,7 +2180,8 @@ test("the header says where the component sits: its nearest two owners", () => {
     }),
   )
   expect(where()?.textContent).toBe("in … › Layout › ProductList")
-  fireEvent.click(within(header()).getByRole("button", { name: "Layout" }))
+  expect(header().querySelector("[data-testid=owners]")).toBeNull()
+  fireEvent.click(within(context()).getByRole("button", { name: "Layout" }))
   expect(tree.selected()).toBe(4)
 })
 

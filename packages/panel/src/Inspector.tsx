@@ -326,8 +326,8 @@ export function Inspector(props: {
       matches(owner.name, query()),
     )
   // Where the node sits: its nearest two owners, outer first.
-  const nearestOwners = () =>
-    (props.inspector.data()?.owners ?? []).slice(0, 2).reverse()
+  const allOwners = () => props.inspector.data()?.owners ?? []
+  const nearestOwners = () => allOwners().slice(0, 2).reverse()
   // Renders' summary: the selected node's counts since the watch.
   const rendersSummary = () => {
     const id = props.tree.selected()
@@ -424,26 +424,6 @@ export function Inspector(props: {
               <Show when={BADGES.has(node().kind)}>
                 <span class="rounded bg-surface px-1 text-muted">
                   {node().kind}
-                </span>
-              </Show>
-              <Show when={node().key !== null}>
-                <span class="truncate text-muted">{`key="${node().key}"`}</span>
-              </Show>
-              <Show when={props.inspector.data()?.owners?.length}>
-                <span data-testid="owners" class="truncate text-muted">
-                  in{" "}
-                  {(props.inspector.data()?.owners?.length ?? 0) > 2 && "… › "}
-                  <For each={nearestOwners()}>
-                    {(owner, i) => (
-                      <>
-                        {i() > 0 && " › "}
-                        <Parts
-                          parts={[{ node: owner.id, name: owner.name }]}
-                          tree={props.tree}
-                        />
-                      </>
-                    )}
-                  </For>
                 </span>
               </Show>
               <span class="ml-auto flex">
@@ -586,6 +566,34 @@ export function Inspector(props: {
               </Show>
               <Show when={query() === ""}>
                 <div class="flex flex-col gap-1 border-border border-b px-2 py-2">
+                  {/* Where it sits: out of the header, which keeps its name,
+                      kind and buttons (#98). */}
+                  <Show when={node().key !== null || allOwners().length}>
+                    <p data-testid="context" class="truncate text-muted">
+                      <Show when={node().key !== null}>
+                        {`key="${node().key}"`}
+                      </Show>
+                      <Show when={node().key !== null && allOwners().length}>
+                        {" · "}
+                      </Show>
+                      <Show when={allOwners().length}>
+                        <span data-testid="owners">
+                          in {allOwners().length > 2 && "… › "}
+                          <For each={nearestOwners()}>
+                            {(owner, i) => (
+                              <>
+                                {i() > 0 && " › "}
+                                <Parts
+                                  parts={[{ node: owner.id, name: owner.name }]}
+                                  tree={props.tree}
+                                />
+                              </>
+                            )}
+                          </For>
+                        </span>
+                      </Show>
+                    </p>
+                  </Show>
                   <Show when={fromServer()}>
                     {(server) => (
                       <>
