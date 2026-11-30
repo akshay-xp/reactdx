@@ -80,10 +80,15 @@ const editor = {
     document.execCommand("copy")
     area.remove()
   },
+  launch: (url: string) => {
+    const link = document.createElement("a")
+    link.href = url
+    link.click()
+  },
 }
 const sources: Sources = {
   resolve: createSourceResolver(editor.fetch, editor.origin),
-  open: (location) => openInEditor(location, editor),
+  open: (location) => openInEditor(location, "auto", editor),
   hookName: createHookNamer(editor.fetch),
 }
 // Kept across panel opens.
