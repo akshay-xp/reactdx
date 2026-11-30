@@ -181,7 +181,9 @@ export function Commits(props: {
           >
             <For each={props.timeline.rows(history())}>
               {(row) => {
-                const [what, cost] = lines(row)
+                // Read in the JSX, so a row's time follows the clock.
+                const what = () => lines(row)[0]
+                const cost = () => lines(row)[1]
                 return row.kind !== "update" ? (
                   <div
                     role="option"
@@ -196,10 +198,10 @@ export function Commits(props: {
                   >
                     <span data-testid="line" class="flex items-center gap-1">
                       <Triangle open={row.open} />
-                      <span class="truncate">{what}</span>
+                      <span class="truncate">{what()}</span>
                     </span>
                     <span data-testid="line" class="block truncate text-muted">
-                      {cost}
+                      {cost()}
                     </span>
                     <Show when={row.kind === "waterfall" && row.open && row}>
                       {(fall) => (
@@ -218,10 +220,10 @@ export function Commits(props: {
                     classList={{ "pl-6": row.member, "pl-2": !row.member }}
                   >
                     <span data-testid="line" class="block truncate">
-                      {what}
+                      {what()}
                     </span>
                     <span data-testid="line" class="block truncate text-muted">
-                      {cost}
+                      {cost()}
                     </span>
                   </div>
                 )

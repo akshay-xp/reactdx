@@ -7,6 +7,7 @@ import {
   type Value,
 } from "@reactdx/messages"
 import { fireEvent, render, screen } from "@solidjs/testing-library"
+import { createSignal } from "solid-js"
 import { expect, test } from "vitest"
 import { Commits } from "../src/Commits"
 import { createInspectorStore } from "../src/inspection"
@@ -58,12 +59,13 @@ function setup() {
   )
   const timeline = createTimelineStore((c) => sent.push(c), inspector)
   const revealed: number[] = []
+  const [now, setNow] = createSignal(NOW)
   const view = render(() => (
     <Commits
       timeline={timeline}
       tree={tree}
       inspector={inspector}
-      now={() => NOW}
+      now={now}
       onReveal={(id) => revealed.push(id)}
     />
   ))
@@ -78,7 +80,17 @@ function setup() {
     [...view.container.querySelectorAll("[role=option]")].map(
       (row) => (row as HTMLElement).dataset.seq,
     )
-  return { tree, inspector, timeline, sent, revealed, rows, seqs, ...view }
+  return {
+    tree,
+    inspector,
+    timeline,
+    sent,
+    revealed,
+    rows,
+    seqs,
+    setNow,
+    ...view,
+  }
 }
 
 test("rows lead with the cause, then what it cost and when; a burst folds into one", () => {
@@ -407,4 +419,24 @@ test("the detail pane's empty states say what to do; blank with no updates", () 
   expect(detail().textContent).toBe(
     "This update is no longer recorded.ReactDX keeps the latest updates; older ones drop past its limit.",
   )
+})
+
+test("rows' times move with the clock alone", () => {
+  const { timeline, rows, setNow } = setup()
+  timeline.receiveCommits(commitsMessage([summary(1, 2000, 1)], 1, false))
+  expect(rows()).toEqual(["Root render / 1 render · now"])
+  setNow(NOW + 60_000)
+  expect(rows()).toEqual(["Root render / 1 render · 1m ago"])
+  // A group row too.
+  timeline.receiveCommits(
+    commitsMessage(
+      [2, 3, 4].map((seq) => summary(seq, 2000, 3, [3], 2)),
+      2,
+      false,
+    ),
+  )
+  const group = () => rows()[0]
+  expect(group()).toMatch(/· 1m ago$/)
+  setNow(NOW + 120_000)
+  expect(group()).toMatch(/· 2m ago$/)
 })
