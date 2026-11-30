@@ -274,6 +274,27 @@ test("counts and their fade update the rows in place", () => {
   }
 })
 
+test("a count's tooltip says what it counts, and wasted renders", () => {
+  const { tree, nodes } = view([
+    add(1, 0, "App"),
+    add(2, 1, "A"),
+    add(3, 1, "B", 1),
+  ])
+  tree.receiveCounts(
+    countsMessage([
+      { id: 1, renders: 4, wasted: 0 },
+      { id: 2, renders: 3, wasted: 2 },
+      { id: 3, renders: 1, wasted: 0 },
+    ]),
+  )
+  const [app, a, b] = nodes()
+  const title = (row?: Element) =>
+    row?.querySelector("[data-testid=renders]")?.getAttribute("title") ?? null
+  expect(title(app)).toBe("4 renders since DevTools opened")
+  expect(title(a)).toBe("3 renders since DevTools opened · 2 wasted")
+  expect(b?.querySelector("[data-testid=renders]")).toBeNull()
+})
+
 test("a group row shows its size and wasted renders, and opens to its members", () => {
   const rowsOps = [0, 1, 2, 3, 4].map((i) =>
     add(2 + i, 1, "Row", i, "function", `r${i}`),
