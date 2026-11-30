@@ -9,9 +9,13 @@ export type EditorIO = {
   launch(url: string): void
 }
 
-// Auto asks the dev server (openInEditor); the rest open by URL scheme.
-export const EDITORS = ["auto", "vscode", "cursor", "webstorm", "zed"] as const
+// Auto asks the dev server (openInEditor); the rest open by URL: a preset's
+// scheme, or the developer's own template.
+export const PRESETS = ["auto", "vscode", "cursor", "webstorm", "zed"] as const
+export const EDITORS = [...PRESETS, "custom"] as const
 export type Editor = (typeof EDITORS)[number]
+// A custom editor's URL template: {path}, {line} and {column} are filled in.
+export type EditorChoice = { editor: Editor; template?: string }
 
 export const EDITOR_NAMES: Record<Editor, string> = {
   auto: "editor",
@@ -19,6 +23,7 @@ export const EDITOR_NAMES: Record<Editor, string> = {
   cursor: "Cursor",
   webstorm: "WebStorm",
   zed: "Zed",
+  custom: "custom editor",
 }
 
 // A scheme needs the absolute path (POSIX or Windows, with slashes), which only
@@ -32,12 +37,19 @@ const absolute = (file: string) =>
       : undefined
 
 export function editorUrl(
-  editor: Editor,
+  { editor, template = "" }: EditorChoice,
   location: SourceLocation,
 ): string | undefined {
   const path = absolute(location.file)
   if (editor === "auto" || !path) return
   const { line, column } = location
+  if (editor === "custom")
+    return template.includes("{path}")
+      ? template
+          .replaceAll("{path}", path)
+          .replaceAll("{line}", String(line))
+          .replaceAll("{column}", String(column))
+      : undefined
   if (editor === "webstorm")
     return `webstorm://open?${new URLSearchParams({ file: path, line: String(line), column: String(column) })}`
   // A Windows path's URL starts file/C:/
@@ -49,10 +61,10 @@ export function editorUrl(
 // catch-all page doesn't). Otherwise `file:line:column` goes to the clipboard.
 export async function openInEditor(
   location: SourceLocation,
-  editor: Editor,
+  choice: EditorChoice,
   io: EditorIO,
 ): Promise<"opened" | "copied"> {
-  const url = editorUrl(editor, location)
+  const url = editorUrl(choice, location)
   if (url) {
     io.launch(url)
     return "opened"

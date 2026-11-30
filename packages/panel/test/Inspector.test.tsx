@@ -10,7 +10,7 @@ import {
 import { fireEvent, render, screen, within } from "@solidjs/testing-library"
 import { createSignal } from "solid-js"
 import { expect, test, vi } from "vitest"
-import type { Editor } from "../src/editor"
+import type { Editor, EditorChoice } from "../src/editor"
 import { Inspector } from "../src/Inspector"
 import { createInspectorStore, type InspectorCommand } from "../src/inspection"
 import type { SourceLocation, Sources } from "../src/source"
@@ -774,12 +774,12 @@ test("Open in editor opens the resolved location; a copy offers VS Code for an a
 })
 
 test("Open in editor uses the chosen editor, picked from its menu", async () => {
-  const opened: [SourceLocation, Editor][] = []
+  const opened: [SourceLocation, EditorChoice][] = []
   const sources: Sources = {
     ...noSources,
     resolve: async () => counterAt,
-    open: async (location, editor) => {
-      opened.push([location, editor])
+    open: async (location, choice) => {
+      opened.push([location, choice])
       return "opened"
     },
   }
@@ -823,7 +823,7 @@ test("Open in editor uses the chosen editor, picked from its menu", async () => 
   expect(button().textContent).toBe("Open in Cursor")
   fireEvent.click(button())
   await settled()
-  expect(opened).toEqual([[counterAt, "cursor"]])
+  expect(opened).toEqual([[counterAt, { editor: "cursor" }]])
 })
 
 test("a copied relative path offers no VS Code link", async () => {

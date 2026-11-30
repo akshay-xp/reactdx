@@ -31,7 +31,7 @@ import {
   suspenseAnswer,
 } from "./answer"
 import { Empty, EmptyAction } from "./Empty"
-import { EDITOR_NAMES, EDITORS, type Editor, editorUrl } from "./editor"
+import { EDITOR_NAMES, type Editor, editorUrl, PRESETS } from "./editor"
 import type { InspectorStore } from "./inspection"
 import { type PathRoot, pathKey } from "./paths"
 import { type MenuItem, RowMenu } from "./RowMenu"
@@ -176,7 +176,10 @@ export function Inspector(props: {
     onCleanup(() => clearTimeout(timer))
   })
   const open = async (at: SourceLocation) => {
-    if ((await props.sources.open(at, props.settings.editor())) === "copied")
+    if (
+      (await props.sources.open(at, { editor: props.settings.editor() })) ===
+      "copied"
+    )
       setCopied(locationText(at))
   }
   const info = () => {
@@ -529,7 +532,7 @@ export function Inspector(props: {
                           setMenu({
                             x: below.left,
                             y: below.bottom,
-                            items: EDITORS.map((editor) => ({
+                            items: PRESETS.map((editor) => ({
                               label:
                                 editor === "auto"
                                   ? "Auto (dev server)"
@@ -547,7 +550,7 @@ export function Inspector(props: {
                     </span>
                     <Show when={copied() === locationText(at())}>
                       <span class="shrink-0">Copied</span>
-                      <Show when={editorUrl("vscode", at())}>
+                      <Show when={editorUrl({ editor: "vscode" }, at())}>
                         {(href) => (
                           <a
                             class="shrink-0 text-accent hover:underline"
