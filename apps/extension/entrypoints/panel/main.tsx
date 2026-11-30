@@ -88,7 +88,7 @@ const editor = {
 }
 const sources: Sources = {
   resolve: createSourceResolver(editor.fetch, editor.origin),
-  open: (location) => openInEditor(location, "auto", editor),
+  open: (location, chosen) => openInEditor(location, chosen, editor),
   hookName: createHookNamer(editor.fetch),
 }
 // Kept across panel opens.

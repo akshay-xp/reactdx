@@ -5,7 +5,7 @@ import path from "node:path"
 import { after, before, test } from "node:test"
 import { startFixture } from "../fixtures/start.ts"
 import type { BrowserName } from "./launch.ts"
-import { panelFor, selectListed, until } from "./panel-text.ts"
+import { openPanelText, panelFor, selectListed, until } from "./panel-text.ts"
 
 // Opening goes through the dev server, which launches the editor its env names:
 // a stub (e2e/editor/code) that records its arguments. Named `code`, both Vite
@@ -68,7 +68,7 @@ for (const { fixture, port, opens } of fixtures)
       await selectListed(panel, "Counter")
       const frame = panel.frame
       assert.ok(frame)
-      const button = "[data-testid=source] button"
+      const button = "[data-testid=open-editor]"
       await frame.waitForSelector(button)
       const title = await frame.$eval("[data-testid=source] [title]", (el) =>
         el.getAttribute("title"),
@@ -98,6 +98,60 @@ for (const { fixture, port, opens } of fixtures)
         const copied = await frame.evaluate(() => document.body.dataset.copied)
         assert.equal(copied, title)
       }
+    } finally {
+      await browser.close()
+    }
+  })
+
+// A chosen editor opens by its URL (#98): the panel's link clicks are recorded
+// instead of reaching the OS. The choice comes back in a new DevTools. On 18,
+// as React 18's _debugSource gives an absolute path (Vite's maps on 19 give
+// src/Counter.jsx, which falls back to Auto).
+for (const { port } of fixtures.filter((f) => f.fixture === "18"))
+  test("18: a chosen editor opens by URL and stays chosen", async () => {
+    const url = `http://localhost:${port}`
+    const { browser, page, panel } = await panelFor(name, url, "after")
+    try {
+      await page.waitForSelector("[data-testid=counter]")
+      await selectListed(panel, "Counter")
+      const frame = panel.frame
+      assert.ok(frame)
+      await frame.waitForSelector("[data-testid=open-editor]")
+      await panel.press("Choose editor")
+      const cursor = await frame.waitForFunction(() =>
+        [...document.querySelectorAll("[role=menuitemradio]")].find(
+          (item) => item.textContent === "Cursor",
+        ),
+      )
+      await (cursor as unknown as { click(): Promise<void> }).click()
+      const title = await frame.$eval("[data-testid=source] [title]", (el) =>
+        el.getAttribute("title"),
+      )
+      await frame.evaluate(() => {
+        HTMLAnchorElement.prototype.click = function () {
+          document.body.dataset.launched = this.href
+        }
+      })
+      // The dev server isn't asked: its stub's log (shared by this file's
+      // tests) doesn't grow.
+      const before = await launched()
+      await frame.click("[data-testid=open-editor]")
+      const launchedUrl = await frame.evaluate(
+        () => document.body.dataset.launched,
+      )
+      assert.equal(launchedUrl, `cursor://file${title}`)
+      assert.equal(await launched(), before)
+
+      await panel.close()
+      const next = await browser.newPage()
+      await next.goto(url)
+      await next.waitForSelector("[data-testid=counter]")
+      const again = await openPanelText(name, browser)
+      await selectListed(again, "Counter")
+      const text = await until(again.inspector, (t) =>
+        t.includes("Open in Cursor"),
+      )
+      assert.ok(text.includes("Open in Cursor"), text)
     } finally {
       await browser.close()
     }

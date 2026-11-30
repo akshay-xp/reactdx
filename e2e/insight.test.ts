@@ -254,7 +254,8 @@ for (const { fixture, port } of fixtures)
       )
       const products = await page.$$("[data-testid=product]")
       await products[6]?.click()
-      await shows('Product key="6"', panel.inspector)
+      // The header names it; the context line has its key (#98).
+      await shows('key="6" · in Insight › Products', panel.inspector)
       await shows(
         "3 of its 4 renders were like this. Wrap Product in memo() to skip them.",
         panel.inspector,
