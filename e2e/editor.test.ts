@@ -103,12 +103,12 @@ for (const { fixture, port, opens } of fixtures)
     }
   })
 
-// A chosen editor opens by its URL (#98): the panel's link clicks are recorded
+// A chosen editor opens by its URL (#98): the panel's window.open is recorded
 // instead of reaching the OS. The choice comes back in a new DevTools. On 18,
 // as React 18's _debugSource gives an absolute path (Vite's maps on 19 give
 // src/Counter.jsx, which falls back to Auto).
 for (const { port } of fixtures.filter((f) => f.fixture === "18"))
-  test("18: a chosen editor opens by URL and stays chosen", async () => {
+  test("18: a chosen or custom editor opens by URL and stays chosen", async () => {
     const url = `http://localhost:${port}`
     const { browser, page, panel } = await panelFor(name, url, "after")
     try {
@@ -128,8 +128,9 @@ for (const { port } of fixtures.filter((f) => f.fixture === "18"))
         el.getAttribute("title"),
       )
       await frame.evaluate(() => {
-        HTMLAnchorElement.prototype.click = function () {
-          document.body.dataset.launched = this.href
+        window.open = (url) => {
+          document.body.dataset.launched = String(url)
+          return null
         }
       })
       // The dev server isn't asked: its stub's log (shared by this file's
@@ -142,6 +143,28 @@ for (const { port } of fixtures.filter((f) => f.fixture === "18"))
       assert.equal(launchedUrl, `cursor://file${title}`)
       assert.equal(await launched(), before)
 
+      // A custom template, through its modal.
+      await panel.press("Choose editor")
+      const custom = await frame.waitForFunction(() =>
+        [...document.querySelectorAll("[role=menuitemradio]")].find(
+          (item) => item.textContent === "Custom…",
+        ),
+      )
+      await (custom as unknown as { click(): Promise<void> }).click()
+      await frame.type(
+        "[role=dialog] input",
+        "idea://open?file={path}&line={line}",
+      )
+      await panel.press("Save")
+      await frame.click("[data-testid=open-editor]")
+      const customUrl = await frame.evaluate(
+        () => document.body.dataset.launched,
+      )
+      assert.equal(
+        customUrl,
+        `idea://open?file=${title?.replace(/:\d+:\d+$/, "")}&line=13`,
+      )
+
       await panel.close()
       const next = await browser.newPage()
       await next.goto(url)
@@ -149,9 +172,9 @@ for (const { port } of fixtures.filter((f) => f.fixture === "18"))
       const again = await openPanelText(name, browser)
       await selectListed(again, "Counter")
       const text = await until(again.inspector, (t) =>
-        t.includes("Open in Cursor"),
+        t.includes("Open in custom editor"),
       )
-      assert.ok(text.includes("Open in Cursor"), text)
+      assert.ok(text.includes("Open in custom editor"), text)
     } finally {
       await browser.close()
     }

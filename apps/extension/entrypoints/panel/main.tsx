@@ -80,10 +80,9 @@ const editor = {
     document.execCommand("copy")
     area.remove()
   },
+  // As React DevTools opens its editor URLs from its panel.
   launch: (url: string) => {
-    const link = document.createElement("a")
-    link.href = url
-    link.click()
+    window.open(url)
   },
 }
 const sources: Sources = {
