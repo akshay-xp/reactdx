@@ -73,3 +73,27 @@ test("an unknown stored editor stays Auto", async () => {
   await settled()
   expect(settings.editor()).toBe("auto")
 })
+
+test("a custom editor and its template are stored and come back", async () => {
+  const { store, saved, arrive } = slowStore({
+    editor: "custom",
+    editorTemplate: "idea://open?file={path}",
+  })
+  const settings = createSettings(store)
+  expect(settings.editorTemplate()).toBe("")
+  arrive()
+  await settled()
+  expect(settings.editor()).toBe("custom")
+  expect(settings.editorTemplate()).toBe("idea://open?file={path}")
+  settings.setEditorTemplate("subl://{path}")
+  expect(settings.editorTemplate()).toBe("subl://{path}")
+  expect(saved).toEqual([{ editorTemplate: "subl://{path}" }])
+})
+
+test("a stored template that isn't text is ignored", async () => {
+  const { store, arrive } = slowStore({ editorTemplate: 42 })
+  const settings = createSettings(store)
+  arrive()
+  await settled()
+  expect(settings.editorTemplate()).toBe("")
+})

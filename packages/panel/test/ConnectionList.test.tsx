@@ -24,6 +24,8 @@ const settings = {
   setHookNames: () => {},
   editor: () => "auto" as const,
   setEditor: () => {},
+  editorTemplate: () => "",
+  setEditorTemplate: () => {},
 }
 const sources: Sources = {
   resolve: async () => null,

@@ -102,6 +102,9 @@ export type Settings = {
   // What Open in editor opens with (src/editor.ts).
   editor(): Editor
   setEditor(editor: Editor): void
+  // The custom editor's URL template.
+  editorTemplate(): string
+  setEditorTemplate(template: string): void
 }
 
 const STORED_MS = 4000

@@ -34,7 +34,15 @@ const object = (
 function createSettings(hookNames = false) {
   const [on, set] = createSignal(hookNames)
   const [editor, setEditor] = createSignal<Editor>("auto")
-  return { hookNames: on, setHookNames: set, editor, setEditor }
+  const [editorTemplate, setEditorTemplate] = createSignal("")
+  return {
+    hookNames: on,
+    setHookNames: set,
+    editor,
+    setEditor,
+    editorTemplate,
+    setEditorTemplate,
+  }
 }
 
 // Sources that resolve nothing and open everything, unless a test says otherwise.

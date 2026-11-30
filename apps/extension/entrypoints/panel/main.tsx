@@ -93,7 +93,8 @@ const sources: Sources = {
 }
 // Kept across panel opens.
 const settings = createSettings({
-  get: () => browser.storage.local.get(["hookNames", "editor"]),
+  get: () =>
+    browser.storage.local.get(["hookNames", "editor", "editorTemplate"]),
   set: (values) => {
     browser.storage.local.set(values)
   },
