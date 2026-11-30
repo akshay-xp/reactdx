@@ -1330,6 +1330,14 @@ test("a boolean flips with its checkbox or Space, shown as the page says", async
     )
   expect(box()).toBeTruthy()
   expect(box()?.checked).toBe(true)
+  // Between the key and the value: keys line up with other rows'.
+  const row = rowOf(container, "on: true")
+  const key = row.querySelector(".text-syntax-key") as Element
+  const value = row.querySelector("[data-value]") as Element
+  const follows = (a: Node, b: Node) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(follows(key, box() as Node)).toBe(true)
+  expect(follows(box() as Node, value)).toBe(true)
   fireEvent.click(box() as Element)
   expect(edits()).toEqual([
     { type: "edit", id: 3, root: "props", path: ["on"], value: false },

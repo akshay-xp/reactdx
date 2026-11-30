@@ -610,19 +610,6 @@ export function ValueRow(props: {
         <Show when={openable()} fallback={<span class="w-3 shrink-0" />}>
           <Toggle open={shownOpen()} onClick={toggle} />
         </Show>
-        <Show when={isFlag()}>
-          <input
-            type="checkbox"
-            tabIndex={-1}
-            aria-label={props.entry.name}
-            checked={value() as boolean}
-            class="mr-1 accent-accent"
-            onChange={(event) => {
-              event.currentTarget.checked = value() as boolean
-              flip()
-            }}
-          />
-        </Show>
         <Show when={renaming()}>
           <ValueInput
             text={props.entry.name}
@@ -640,6 +627,19 @@ export function ValueRow(props: {
             {props.entry.arrow ? props.entry.name : `${props.entry.name}:`}
           </span>
           {props.entry.arrow ? " => " : " "}
+          <Show when={isFlag()}>
+            <input
+              type="checkbox"
+              tabIndex={-1}
+              aria-label={props.entry.name}
+              checked={value() as boolean}
+              class="mr-1 align-middle accent-accent"
+              onChange={(event) => {
+                event.currentTarget.checked = value() as boolean
+                flip()
+              }}
+            />
+          </Show>
           <Show when={!editing()}>
             <span
               data-search-text
