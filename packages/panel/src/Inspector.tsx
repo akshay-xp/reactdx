@@ -437,7 +437,42 @@ export function Inspector(props: {
                   {node().kind}
                 </span>
               </Show>
-              <span class="ml-auto flex">
+              <Show when={node().key !== null || allOwners().length}>
+                <span data-testid="context" class="min-w-0 truncate text-muted">
+                  <Show when={node().key !== null}>
+                    {/* Capped: a long key (an id, a URL) pushed the owners out. */}
+                    <span
+                      class="inline-block max-w-[20ch] truncate align-bottom"
+                      title={`key="${node().key}"`}
+                    >
+                      {`key="${node().key}"`}
+                    </span>
+                  </Show>
+                  <Show when={node().key !== null && allOwners().length}>
+                    {" · "}
+                  </Show>
+                  <Show when={allOwners().length}>
+                    <span data-testid="owners">
+                      in {allOwners().length > 2 && "… › "}
+                      <For each={nearestOwners()}>
+                        {(owner, i) => (
+                          <>
+                            {i() > 0 && " › "}
+                            <Parts
+                              parts={[{ node: owner.id, name: owner.name }]}
+                              tree={props.tree}
+                            />
+                          </>
+                        )}
+                      </For>
+                    </span>
+                  </Show>
+                </span>
+              </Show>
+              <span
+                data-testid="inspector-actions"
+                class="ml-auto flex shrink-0"
+              >
                 <For each={toggles()}>
                   {(toggle) => (
                     <IconButton
@@ -585,34 +620,6 @@ export function Inspector(props: {
               </Show>
               <Show when={query() === ""}>
                 <div class="flex flex-col gap-1 border-border border-b px-2 py-2">
-                  {/* Where it sits: out of the header, which keeps its name,
-                      kind and buttons (#98). */}
-                  <Show when={node().key !== null || allOwners().length}>
-                    <p data-testid="context" class="truncate text-muted">
-                      <Show when={node().key !== null}>
-                        {`key="${node().key}"`}
-                      </Show>
-                      <Show when={node().key !== null && allOwners().length}>
-                        {" · "}
-                      </Show>
-                      <Show when={allOwners().length}>
-                        <span data-testid="owners">
-                          in {allOwners().length > 2 && "… › "}
-                          <For each={nearestOwners()}>
-                            {(owner, i) => (
-                              <>
-                                {i() > 0 && " › "}
-                                <Parts
-                                  parts={[{ node: owner.id, name: owner.name }]}
-                                  tree={props.tree}
-                                />
-                              </>
-                            )}
-                          </For>
-                        </span>
-                      </Show>
-                    </p>
-                  </Show>
                   <Show when={fromServer()}>
                     {(server) => (
                       <>

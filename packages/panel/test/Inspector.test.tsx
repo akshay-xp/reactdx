@@ -141,12 +141,14 @@ test("empty states say what to do; the first offers the picker", () => {
   )
 })
 
-test("the header names the node and its kind; its key reads on the context line", () => {
+test("the header names the node, its kind and its key", () => {
   const { getByTestId, inspector, select } = setup("memo", "a")
   select()
   inspector.receive(inspected(3, { props: object({}) }))
-  expect(getByTestId("inspector-header").textContent).toBe("Countermemo")
   expect(getByTestId("context").textContent).toBe('key="a"')
+  expect(getByTestId("inspector-header").textContent).toMatch(
+    /^Countermemokey="a"/,
+  )
 })
 
 test("no key and no owners, no context line", () => {
@@ -1709,7 +1711,7 @@ test("Force re-render in the header, for components but not DOM elements", () =>
   inspector.receive(inspected(3, { props: object({}) }))
   const button = () =>
     container.querySelector(
-      "[data-testid=inspector-header] [aria-label='Force re-render']",
+      "[data-testid=inspector-actions] [aria-label='Force re-render']",
     )
   expect(button()).toBeTruthy()
   fireEvent.click(button() as Element)
@@ -1728,7 +1730,7 @@ test("Show in Elements panel in the header, disabled without DOM", () => {
   inspector.receive(inspected(3, { props: object({}), dom: true }))
   const button = () =>
     container.querySelector(
-      "[data-testid=inspector-header] [aria-label='Show in Elements panel']",
+      "[data-testid=inspector-actions] [aria-label='Show in Elements panel']",
     ) as HTMLButtonElement | null
   expect(button()).not.toBeNull()
   expect(button()?.disabled).toBe(false)
@@ -1758,7 +1760,7 @@ test("Show fallback and Show error: only with a boundary, pressed while forced; 
   select()
   const toggle = (label: string) =>
     container.querySelector(
-      `[data-testid=inspector-header] [aria-label='${label}']`,
+      `[data-testid=inspector-actions] [aria-label='${label}']`,
     )
   inspector.receive(inspected(3, { props: object({}) }))
   expect(toggle("Show fallback")).toBeNull()
@@ -2273,7 +2275,7 @@ test("the context line says where the component sits: its nearest two owners", (
     }),
   )
   expect(where()?.textContent).toBe("in … › Layout › ProductList")
-  expect(header().querySelector("[data-testid=owners]")).toBeNull()
+  expect(header().contains(context())).toBe(true)
   fireEvent.click(within(context()).getByRole("button", { name: "Layout" }))
   expect(tree.selected()).toBe(4)
 })
