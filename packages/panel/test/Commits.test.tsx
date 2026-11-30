@@ -239,7 +239,11 @@ test("the detail says the cause, when and the cost; wasted renders hide behind t
   )
   expect(text("commit-cost")).toEqual([])
   expect(text("chip")).toEqual(["4 rendered", "1 with a reason"])
-  expect(text("commit-render")).toEqual(["Counter State changed"])
+  expect(text("commit-reason")).toEqual(["state"])
+  const reason = container.querySelector(
+    "[data-testid=commit-reason]",
+  ) as HTMLElement
+  expect(reason.classList.contains("ml-auto")).toBe(true)
   expect(text("commit-hidden")).toEqual([])
   expect(container.querySelector("input[type=checkbox]")).toBeNull()
   // The cause's name, then the render's.
@@ -250,6 +254,7 @@ test("the detail says the cause, when and the cost; wasted renders hide behind t
   expect(wastedChip.getAttribute("aria-pressed")).toBe("true")
   fireEvent.click(wastedChip)
   expect(text("commit-render")).toHaveLength(4)
+  expect(text("commit-reason")).toContain("parent")
   expect(wastedChip.textContent).toBe("3 wasted · shown")
   expect(wastedChip.getAttribute("aria-pressed")).toBe("false")
   timeline.pick(2)
@@ -320,12 +325,15 @@ test("what rendered nests under what rendered above it; repeated siblings fold",
   )
   const rendered = [
     ...container.querySelectorAll<HTMLElement>("[data-testid=commit-render]"),
-  ].map((line) => `${line.dataset.depth} ${line.textContent}`)
+  ].map(
+    (line) =>
+      `${line.dataset.depth} ${line.firstElementChild?.textContent} | ${line.lastElementChild?.textContent}`,
+  )
   expect(rendered).toEqual([
-    "0 App State changed",
-    "1 List Props changed",
-    "2 Row ×3 Props changed",
-    "2 Row State changed",
+    "0 App | state",
+    "1 List | props",
+    "2 Row ×3 | props",
+    "2 Row | state",
   ])
 })
 
@@ -453,4 +461,16 @@ test("rows' times move with the clock alone", () => {
   expect(group()).toMatch(/· 1m ago$/)
   setNow(NOW + 120_000)
   expect(group()).toMatch(/· 2m ago$/)
+})
+
+test("a render with two reasons reads both, short", () => {
+  const { timeline, container } = setup()
+  timeline.receiveCommits(commitsMessage([summary(1, 0, 1, [2])], 1, false))
+  timeline.pick(1)
+  timeline.receiveCommitted(
+    committed(1, [{ id: 2, kinds: ["props", "state"] }], []),
+  )
+  expect(
+    container.querySelector("[data-testid=commit-reason]")?.textContent,
+  ).toBe("props, state")
 })

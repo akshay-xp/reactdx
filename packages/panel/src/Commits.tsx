@@ -3,11 +3,12 @@ import {
   type CommitSummary,
   durationText,
   type OwnedAwait,
+  type RenderKind,
 } from "@reactdx/messages"
 import { createSignal, For, type JSX, Match, Show, Switch } from "solid-js"
 import { ago } from "./ago"
 import { Empty } from "./Empty"
-import { KIND_TEXT, NodeLink } from "./Inspector"
+import { NodeLink } from "./Inspector"
 import type { InspectorStore } from "./inspection"
 import type { CommitDetail, TimelineStore, UpdateRow } from "./timeline"
 import type { TreeStore } from "./tree"
@@ -392,6 +393,16 @@ function Toggle(props: {
 // An update's cause (each updater, with the state it set), what it cost, and
 // what rendered as a cascade; renders with no reason of their own hide
 // behind one line unless asked for.
+// A render's reasons, short: they sit at the right of its row.
+const KIND_SHORT: Record<RenderKind, string> = {
+  mount: "mounted",
+  props: "props",
+  state: "state",
+  context: "context",
+  parent: "parent",
+  force: "forced",
+}
+
 function Detail(props: {
   detail: CommitDetail
   // When it happened ("now", "3m ago").
@@ -467,12 +478,18 @@ function Detail(props: {
             <p
               data-testid="commit-render"
               data-depth={line.depth}
+              class="flex items-center"
               style={{ "padding-left": `${line.depth * 12}px` }}
             >
-              <Name id={line.render.id} />
-              {line.count > 1 && ` ×${line.count}`}{" "}
-              <span class="text-muted">
-                {line.render.kinds.map((kind) => KIND_TEXT[kind]).join(", ")}
+              <span class="min-w-0 truncate">
+                <Name id={line.render.id} />
+                {line.count > 1 && ` ×${line.count}`}
+              </span>
+              <span
+                data-testid="commit-reason"
+                class="ml-auto shrink-0 pl-3 text-muted"
+              >
+                {line.render.kinds.map((kind) => KIND_SHORT[kind]).join(", ")}
               </span>
             </p>
           )}
