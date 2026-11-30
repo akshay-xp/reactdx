@@ -383,23 +383,6 @@ test("links move between a commit and its components", () => {
   expect(inspector.pinned()).toBeUndefined()
 })
 
-test("a legend under the trees says what the numbers count", () => {
-  const { container } = render(() => (
-    <ConnectionList
-      tree={createTreeStore()}
-      inspector={inspection()}
-      sources={sources}
-      settings={settings}
-      renderers={[copy(1, "18.3.1", 1, [{ id: 1, commits: 3 }])]}
-    />
-  ))
-  const legend = screen.getByText("Numbers: renders since DevTools opened")
-  const trees = container.querySelector("[data-testid=trees]") as Element
-  expect(
-    trees.compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
-})
-
 test("a new update keeps the Components tab as it was: nothing remounts", () => {
   const tree = createTreeStore()
   tree.apply(
@@ -499,7 +482,7 @@ test("an update walks the tree once: no throwaway copies of the tabs", () => {
   expect(walks).toBe(1)
 })
 
-test("a Next root's hidden internals are counted under the trees, with a toggle", () => {
+test("nothing sits under the trees, on a Next page or not", () => {
   const listed = (names: string[]) => {
     const tree = createTreeStore()
     tree.apply(
@@ -526,19 +509,17 @@ test("a Next root's hidden internals are counted under the trees, with a toggle"
         renderers={[copy(1, "19.3.1", 1, [{ id: 1, commits: 1 }])]}
       />
     ))
-    return { tree, container, unmount }
+    return { container, unmount }
   }
-  const next = listed(["AppRouter", "Router", "Page"])
-  expect(screen.getByText("2 Next.js components hidden")).toBeTruthy()
-  fireEvent.click(screen.getByRole("button", { name: "Show" }))
-  expect(next.tree.showInternals()).toBe(true)
-  expect(screen.getByText("2 Next.js components shown")).toBeTruthy()
-  fireEvent.click(screen.getByRole("button", { name: "Hide" }))
-  expect(next.tree.showInternals()).toBe(false)
-  next.unmount()
-
-  const plain = listed(["App", "Router"])
-  expect(plain.container.textContent).not.toContain("Next.js")
+  for (const names of [
+    ["AppRouter", "Router", "Page"],
+    ["App", "Router"],
+  ]) {
+    const { container, unmount } = listed(names)
+    expect(container.textContent).not.toContain("renders since DevTools opened")
+    expect(container.querySelector("[data-testid=hidden-count]")).toBeNull()
+    unmount()
+  }
 })
 
 test("a tree search with no matches says so, with a way to clear it", () => {
