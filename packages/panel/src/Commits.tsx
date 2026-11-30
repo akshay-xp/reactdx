@@ -37,8 +37,7 @@ export function Commits(props: {
     const id = props.tree.selected()
     return id === undefined ? undefined : props.tree.info(id)?.name
   }
-  const when = (commit: CommitSummary) =>
-    `${ago(props.now() - commit.time)} ago`
+  const when = (commit: CommitSummary) => ago(props.now() - commit.time)
   const changeText = (commit: CommitSummary) =>
     commit.change
       ? `${previewText(commit.change.old)} → ${previewText(commit.change.new)}`

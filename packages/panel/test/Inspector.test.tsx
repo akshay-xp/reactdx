@@ -2178,7 +2178,7 @@ test("the answer comes first: why the component rendered, and one hint", () => {
     }),
   )
   expect(answer()?.textContent).toBe(
-    "Rendered 2s ago because its parent ProductList rendered. None of its props changed.",
+    "Rendered just now because its parent ProductList rendered. None of its props changed.",
   )
   expect(container.querySelector("[data-testid=hint]")?.textContent).toMatch(
     /^4 of its 5 renders were like this\. Wrap Counter in memo\(\) to skip them\./,

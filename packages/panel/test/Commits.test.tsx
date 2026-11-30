@@ -96,7 +96,7 @@ test("rows lead with the cause, then what it cost and when; a burst folds into o
     ),
   )
   expect(rows()).toEqual([
-    "Counter +2 / 3 renders · 2s ago",
+    "Counter +2 / 3 renders · now",
     "Counter: 2 → 3 / 3 renders · 2 wasted · 1m ago",
     "Root render / 1 render · 2h ago",
   ])
@@ -110,13 +110,13 @@ test("rows lead with the cause, then what it cost and when; a burst folds into o
       false,
     ),
   )
-  expect(rows()[0]).toBe("Shown · 3 updates / 6 wasted · 2s ago")
+  expect(rows()[0]).toBe("Shown · 3 updates / 6 wasted · now")
   timeline.pick(5)
   expect(rows().slice(0, 4)).toEqual([
-    "Shown · 3 updates / 6 wasted · 2s ago",
-    "6 → 7 / 3 renders · 2 wasted · 2s ago",
-    "5 → 6 / 3 renders · 2 wasted · 2s ago",
-    "4 → 5 / 3 renders · 2 wasted · 2s ago",
+    "Shown · 3 updates / 6 wasted · now",
+    "6 → 7 / 3 renders · 2 wasted · now",
+    "5 → 6 / 3 renders · 2 wasted · now",
+    "4 → 5 / 3 renders · 2 wasted · now",
   ])
   for (const row of rows()) expect(row).not.toMatch(/commit|#/i)
   expect(
@@ -363,9 +363,7 @@ test("a waterfall reads as one row; open, its waits on one time axis and a hint"
       false,
     ),
   )
-  expect(rows()[0]).toBe(
-    "Waterfall · 2 waits, one after another · 2.0s / 2s ago",
-  )
+  expect(rows()[0]).toBe("Waterfall · 2 waits, one after another · 2.0s / now")
   const row = () =>
     container.querySelector("[role=option][data-group='3']") as HTMLElement
   fireEvent.click(row())
