@@ -30,12 +30,13 @@ export function EditorDialog(props: {
   }
   return (
     <Portal>
-      <div class="fixed inset-0 z-50 flex items-center justify-center bg-fg/30 p-4">
+      <div class="fixed inset-0 z-50 flex items-center justify-center bg-fg/30 p-4 font-sans text-fg text-xs">
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="editor-dialog-title"
-          class="flex w-full max-w-md flex-col gap-2 rounded-lg border border-border bg-bg p-3 font-mono text-fg shadow-lg"
+          // Portaled out of the panel's root, so the scrim sets the panel's type.
+          class="flex w-80 max-w-full flex-col gap-2 rounded border border-border bg-bg p-3 shadow-md"
           onKeyDown={(event) => {
             // DevTools opens its drawer on Escape.
             if (event.key !== "Escape") return
@@ -43,7 +44,7 @@ export function EditorDialog(props: {
             props.onClose()
           }}
         >
-          <h2 id="editor-dialog-title" class="font-semibold">
+          <h2 id="editor-dialog-title" class="font-medium">
             Custom editor
           </h2>
           <label class="flex flex-col gap-1">
@@ -53,24 +54,28 @@ export function EditorDialog(props: {
               type="text"
               autocomplete="off"
               placeholder="idea://open?file={path}&line={line}"
-              class="rounded bg-surface px-1.5 py-0.5 text-fg outline-none focus:ring-1 focus:ring-accent"
+              class="h-6 rounded-md bg-surface px-2 font-mono text-fg outline-none focus:ring-1 focus:ring-accent"
               value={draft()}
               onInput={(event) => setDraft(event.currentTarget.value)}
               onKeyDown={(event) => event.key === "Enter" && save()}
             />
           </label>
-          <p class="text-muted">{"{path} {line} {column} are filled in."}</p>
+          <p class="text-muted">
+            <code class="font-mono">{"{path} {line} {column}"}</code> are filled
+            in.
+          </p>
           <Show when={url()}>
             {(href) => (
               <p class="truncate text-muted" title={href()}>
-                {`${props.name} opens ${href()}`}
+                {`${props.name} opens `}
+                <code class="font-mono text-fg">{href()}</code>
               </p>
             )}
           </Show>
-          <div class="flex justify-end gap-2">
+          <div class="flex justify-end gap-1">
             <button
               type="button"
-              class="cursor-pointer px-1.5 text-accent hover:underline"
+              class="h-6 cursor-pointer rounded px-2 text-muted hover:bg-selected hover:text-fg"
               onClick={() => props.onClose()}
             >
               Cancel
@@ -78,7 +83,7 @@ export function EditorDialog(props: {
             <button
               type="button"
               disabled={!valid()}
-              class="cursor-pointer rounded bg-accent px-3 text-bg disabled:cursor-default disabled:opacity-50"
+              class="h-6 cursor-pointer rounded bg-accent px-2 text-bg disabled:cursor-default disabled:opacity-50"
               onClick={save}
             >
               Save

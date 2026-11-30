@@ -828,6 +828,15 @@ test("Open in editor uses the chosen editor, picked from its menu", async () => 
     "false",
     "false",
   ])
+  // The chosen one is ticked where it can be seen.
+  expect(items.map((item) => item.querySelector("svg") !== null)).toEqual([
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+  ])
   // The menu is portalled to the body, outside the container.
   fireEvent.click(screen.getByRole("menuitemradio", { name: "Cursor" }))
   expect(settings.editor()).toBe("cursor")

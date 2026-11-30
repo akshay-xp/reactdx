@@ -1,5 +1,6 @@
 import { For, onCleanup, onMount, Show } from "solid-js"
 import { Portal } from "solid-js/web"
+import { Glyph } from "./Toolbar"
 
 // `checked` makes it one of a set of choices (a menuitemradio); `separated`
 // draws a line above it.
@@ -24,6 +25,8 @@ export function RowMenu(props: {
   const items = () => [
     ...menu.querySelectorAll<HTMLElement>("[role^=menuitem]"),
   ]
+  // A menu of choices keeps a column for the check, so labels line up.
+  const choices = () => props.items.some((item) => item.checked !== undefined)
   const outside = (event: Event) => {
     if (!menu.contains(event.target as Node)) props.onClose()
   }
@@ -65,7 +68,8 @@ export function RowMenu(props: {
         ref={menu}
         role="menu"
         tabIndex={-1}
-        class="fixed z-50 min-w-44 rounded-md border border-border bg-bg py-1 text-fg shadow-lg"
+        // Portaled out of the panel's root, so it sets the panel's type itself.
+        class="fixed z-50 min-w-40 rounded border border-border bg-bg py-0.5 font-sans text-fg text-xs shadow-md"
         style={{ left: `${props.x}px`, top: `${props.y}px` }}
         onKeyDown={onKeyDown}
         onContextMenu={(event) => event.preventDefault()}
@@ -74,14 +78,14 @@ export function RowMenu(props: {
           {(item) => (
             <>
               <Show when={item.separated}>
-                <hr class="my-1 border-border" />
+                <hr class="my-0.5 border-border" />
               </Show>
               <button
                 type="button"
                 {...(item.checked === undefined
                   ? { role: "menuitem" }
                   : { role: "menuitemradio", "aria-checked": item.checked })}
-                class="block w-full px-3 py-1 text-left hover:bg-selected focus:bg-selected focus:outline-none"
+                class="flex h-6 w-full items-center gap-1.5 px-2 text-left hover:bg-selected focus:bg-selected focus:outline-none"
                 // Closed first, so focus is back where it was before the item
                 // runs: what it opens (a dialog) returns focus there too.
                 onClick={() => {
@@ -89,6 +93,15 @@ export function RowMenu(props: {
                   item.run()
                 }}
               >
+                <Show when={choices()}>
+                  <span class="flex w-3 shrink-0 justify-center text-accent">
+                    <Show when={item.checked}>
+                      <Glyph size={12}>
+                        <path d="M20 6 9 17l-5-5" />
+                      </Glyph>
+                    </Show>
+                  </span>
+                </Show>
                 {item.label}
               </button>
             </>
